@@ -68,3 +68,9 @@ No historical applications were backfilled. Internal setup testing must be disab
 Eligible live zero-fee student applications use the durable free activation flow in `database/free-membership-activation.sql`. Once the matched Bigin membership is Active with a confirmed member number and saved term dates, one `membership_active` email is queued for that application. Its private details include `activation_kind: free`; the existing worker selects “Your membership is active” and activation-only wording with number, start and expiry. It does not require or claim a payment. Paid applications retain verified-payment requirements and wording. No incomplete-payment reminder is queued for a zero-fee application. Unique source/application records prevent repeat activation emails on retries.
 
 Activation-only messages contain confirmed membership details and no payment wording. The temporary setup-test endpoint is disabled in production. Only the durable activation lifecycle queues these messages.
+
+## Organiser inbox policy, 1 December 2026
+
+Notifications to events@icsh.org.uk use `database/organiser-confirmed-only-notifications.sql` after the original organiser migration. Paid memberships, ticket bookings and donations notify only on verified confirmation. Free memberships, Rishta, participation/custom entries and free stall applications notify on submission. Free membership activation and routine edits do not create a second organiser email. Paid stall approval or simulated payment is insufficient. The migration retires unsent organiser notices that do not qualify under this policy; customer confirmations and reminders retain their existing behaviour. Reference numbers remain hidden in organiser email subjects and bodies.
+
+Run `database/tests/organiser-notifications.sql` inside a transaction after applying all organiser migrations. Its savepoint restores all fixtures and email queue changes before commit; no test emails are sent.
