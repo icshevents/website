@@ -4,7 +4,7 @@ import Link from 'next/link';
 import {acknowledgeMembershipSubmission} from '@/lib/membership-communications';
 import MemberSearch from './MemberSearch';
 import MembershipPayment from './MembershipPayment';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ChangeEvent} from 'react';
 import {britishToIso,isoToBritish,londonDate,priceLabel,isStudentAge,STUDENT_DECLARATION} from '@/lib/membership';
 import {membershipEligibilityMessage,parseRenewalStatus,type MembershipEligibility} from '@/lib/membership-eligibility';
 import {MEMBERSHIP_PRICING} from '@/lib/membership-pricing';
@@ -156,6 +156,23 @@ export default function MembershipForm({today:initialToday,renewal=false,newMemb
   } catch(error){setDeliveryError(error instanceof Error&&error.name!=='TimeoutError'&&error.name!=='AbortError'&&error.name!=='TypeError'?error.message:'Your saved application could not be checked. Your last confirmed application details are still shown.');requestAnimationFrame(()=>deliveryNotice.current?.focus());}
   finally {submissionLock.current=false;setCheckingDelivery(false);}
  }
+ function changeTypedDob(event:ChangeEvent<HTMLInputElement>){
+  if(submissionLock.current)return;
+  const input=event.currentTarget;
+  const digits=input.value.replace(/\D/g,'');
+  if(/[^\d/\s]/.test(input.value)||digits.length>8)return;
+
+  const formatted=[digits.slice(0,2),digits.slice(2,4),digits.slice(4)].filter(Boolean).join('/');
+  if(input.value!==formatted){
+   // Keep the caret with the digit being edited when formatting adds a slash.
+   const digitsBeforeCaret=input.value.slice(0,input.selectionStart??input.value.length).replace(/\D/g,'').length;
+   let caret=digitsBeforeCaret+Number(digitsBeforeCaret>2)+Number(digitsBeforeCaret>4);
+   if(formatted[caret]==='/'&&(event.nativeEvent as InputEvent).inputType==='deleteContentForward')caret++;
+   input.value=formatted;
+   input.setSelectionRange(caret,caret);
+  }
+  if(formatted!==values.dob)change('dob',formatted);
+ }
  function openCalendar(){try{calendar.current?.showPicker()}catch{document.getElementById('dob')?.focus()}}
  function startAgain(){if(submissionLock.current)return;setMobileProof(null);mobileDialog.current?.close();setCheckedPrice(null);attempt.current=null;setReceipt(null);setEligibility(null);setMembershipCheckError('');setSubmissionError('');setDeliveryError('');setValues({...EMPTY_ANSWERS});setErrors({});setStep(1);}
  const fieldError=(key:keyof MembershipAnswers)=>errors[key]?<span className="field-error" id={`${key}-error`}>{errors[key]}</span>:null;
@@ -183,7 +200,7 @@ export default function MembershipForm({today:initialToday,renewal=false,newMemb
      {values.kind==='new'&&<p className="form-context">New Member Information</p>}
      {values.kind==='renewal'&&<div className="renewal-guidance"><strong>Membership Renewal</strong><p>Use the email address on your ICSH membership record. You can enter an updated name or mobile number and confirm the changes by email.</p><details className="member-search-inline"><summary>Member Search Tool</summary><div style={{paddingTop:24}}><MemberSearch/></div></details><button className="text-button" type="button" onClick={()=>change('kind','new')}>Switch to New Member</button></div>}
      <div className="form-row">{textField('firstName','First Name')}{textField('lastName','Last Name')}</div>
-     <div className="form-field"><label htmlFor="dob">Date of Birth <span aria-hidden="true">*</span></label><div className="dob-control"><input id="dob" type="text" inputMode="numeric" autoComplete="off" required placeholder="DD/MM/YYYY" maxLength={10} value={values.dob} onChange={event=>change('dob',event.target.value)} onBlur={()=>blur('dob',1)} aria-invalid={Boolean(errors.dob)} aria-describedby={`dob-hint${errors.dob?' dob-error':''}`}/><button type="button" className="calendar-picker-button" onClick={openCalendar} aria-label="Open date of birth date picker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 18h3"/></svg></button><input ref={calendar} className="dob-calendar-input" type="date" min="1900-01-01" max={today} value={britishToIso(values.dob)||''} onChange={event=>change('dob',isoToBritish(event.target.value))} tabIndex={-1} aria-hidden="true"/></div><span className="field-hint" id="dob-hint">Use DD/MM/YYYY or the calendar. This form is for ages 17 and above.</span>{fieldError('dob')}</div>
+     <div className="form-field"><label htmlFor="dob">Date of Birth <span aria-hidden="true">*</span></label><div className="dob-control"><input id="dob" type="text" inputMode="numeric" autoComplete="off" required placeholder="DD/MM/YYYY" value={values.dob} onChange={changeTypedDob} onBlur={()=>blur('dob',1)} aria-invalid={Boolean(errors.dob)} aria-describedby={`dob-hint${errors.dob?' dob-error':''}`}/><button type="button" className="calendar-picker-button" onClick={openCalendar} aria-label="Open date of birth date picker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h3M14 14h3M7 18h3"/></svg></button><input ref={calendar} className="dob-calendar-input" type="date" min="1900-01-01" max={today} value={britishToIso(values.dob)||''} onChange={event=>change('dob',isoToBritish(event.target.value))} tabIndex={-1} aria-hidden="true"/></div><span className="field-hint" id="dob-hint">Enter 8 digits, for example 07041985, or use the calendar. This form is for ages 17 and above.</span>{fieldError('dob')}</div>
      {studentAge&&<div className="student-declaration"><label><input id="studentDeclaration" type="checkbox" checked={values.education==='yes'&&values.studentDeclaration} onChange={event=>change('education',event.target.checked?'yes':'no')} aria-invalid={Boolean(errors.studentDeclaration)} aria-describedby={errors.studentDeclaration?'studentDeclaration-error':undefined}/><span>{STUDENT_DECLARATION}</span></label>{fieldError('studentDeclaration')}</div>}
      {textField('email','Email','email')}
      <div className="form-field"><label htmlFor="mobile">Mobile Number <span aria-hidden="true">*</span></label><div className="phone-control"><label className="sr-only" htmlFor="mobile-country">Mobile country code</label><select id="mobile-country" autoComplete="off" defaultValue="GB"><option value="GB">UK +44</option></select><input id="mobile" type="tel" autoComplete="off" required maxLength={25} value={values.mobile} onChange={event=>change('mobile',event.target.value)} onBlur={()=>blur('mobile',1)} aria-invalid={Boolean(errors.mobile)} aria-describedby={`mobile-hint${errors.mobile?' mobile-error':''}`}/></div><span className="field-hint" id="mobile-hint">Enter a valid mobile or WhatsApp number. Family members may share the same number.</span>{fieldError('mobile')}</div>
