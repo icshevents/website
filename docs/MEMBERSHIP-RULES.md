@@ -15,6 +15,12 @@ Confirmed by ICSH on 25 November 2026. Change these rules only at the explicit r
 - Confirm a changed name or mobile number with a code sent to the registered email. The code screen tells the applicant to check **Spam or Junk**. Bind the proof to the requested changes and use the same international mobile format for verification and saving.
 - Hold the verified changes on the renewal application until it is confirmed. Update the existing Bigin record only after Stripe payment is verified and the renewed paid membership is active, or after the free renewal is successfully activated. Submitting an application or entering the email code leaves the details pending.
 
+## Student membership
+
+- Individual applicants in full-time education qualify for free student membership with no upper age limit. This rate also applies to full-time students aged 65 and over.
+- Ask new student applicants to register using their student email address. Renewals use the email already registered with ICSH.
+- Children aged 16 and below are covered free as dependants of a member.
+
 ## Membership status search
 
 The public Member Search Tool on the website and inside the renewal form uses the registered email address. Both the form and its endpoint accept email searches only. Multiple records under the same email are referred to ICSH and no dates are shown.

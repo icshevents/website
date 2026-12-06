@@ -313,7 +313,8 @@ test('student and pensioner boundaries receive server-calculated fees with no pa
   for (const [dob, education, category, feePence, paymentStatus] of [
     ['22/10/2009', 'yes', 'student', 0, 'not_required'],
     ['23/10/2004', 'yes', 'student', 0, 'not_required'],
-    ['22/10/2004', 'yes', 'standard', 2000, 'awaiting_payment'],
+    ['22/10/2004', 'yes', 'student', 0, 'not_required'],
+    ['22/10/1961', 'yes', 'student', 0, 'not_required'],
     ['23/10/1961', 'no', 'standard', 2000, 'awaiting_payment'],
     ['22/10/1961', 'no', 'pensioner', 1500, 'awaiting_payment'],
   ]) {
