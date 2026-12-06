@@ -292,14 +292,14 @@ test('paid submission saves the server quote, normalized answers and hashed rece
   noProviderCalls(context);
 });
 
-test('server eligibility rejects an applicant one day under 17 and accepts their 17th birthday', async () => {
+test('server eligibility applies the usual minimum age outside full-time education', async () => {
   const context = harness();
   const auth = await bootstrap(context);
   for (const dob of ['23/10/2009', '22/10/2010']) {
-    const response = await handleMembershipApplications(post(auth, submission({ answers: answers({ dob, education: 'yes', studentDeclaration: true }) })), context.deps);
+    const response = await handleMembershipApplications(post(auth, submission({ answers: answers({ dob }) })), context.deps);
     const body = await json(response, 400);
     assert.equal(body.error.code, 'VALIDATION_FAILED');
-    assert.match(body.error.fields.dob, /17 and above/);
+    assert.match(body.error.fields.dob, /dependants/);
   }
   assert.deepEqual(context.calls.save, []);
   const response = await handleMembershipApplications(post(auth, submission({ answers: answers({ dob: '22/10/2009' }) })), context.deps);
@@ -315,6 +315,7 @@ test('student and pensioner boundaries receive server-calculated fees with no pa
     ['23/10/2004', 'yes', 'student', 0, 'not_required'],
     ['22/10/2004', 'yes', 'student', 0, 'not_required'],
     ['22/10/1961', 'yes', 'student', 0, 'not_required'],
+    ['23/10/2009', 'yes', 'student', 0, 'not_required'],
     ['23/10/1961', 'no', 'standard', 2000, 'awaiting_payment'],
     ['22/10/1961', 'no', 'pensioner', 1500, 'awaiting_payment'],
   ]) {

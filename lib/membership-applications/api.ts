@@ -183,7 +183,7 @@ export async function handleMembershipApplications(request: Request, deps: Membe
     const fields = validateApplication(answers, on);
     if (Object.keys(fields).length) throw new ApiError(400, 'VALIDATION_FAILED', 'Please correct the highlighted answers.', fields);
     const quote = testMembershipQuote(getQuote(answers, on), answers.email, deps.testPricingEnabled);
-    if (!quote || registrationAgeError(quote)) throw new ApiError(400, 'VALIDATION_FAILED', 'Membership applications are available from age 17.');
+    if (!quote || registrationAgeError(quote)) throw new ApiError(400, 'VALIDATION_FAILED', 'Check your date of birth and student declaration.');
     if (answers.communicationsNotice === MEMBERSHIP_COMMUNICATIONS_NOTICE_VERSION) {
       // Capture the clear Submit notice on new applications independently of delivery gates.
       // Never infer acknowledgement for legacy forms, retries, or existing saved records.

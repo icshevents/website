@@ -22,7 +22,7 @@ test('legacy and declined notices, historic applications and unverified free eli
  s=>s.application.answers.communicationsNotice='2026-11-06-membership-service-v1',s=>delete s.application.answers.communicationsNotice,
  s=>s.application.answers.whatsappInvitation=false,s=>s.application.createdAt='2026-11-05T20:00:00Z',
  s=>s.application.answers.education='no',s=>s.application.answers.studentDeclaration=false,s=>s.application.answers.terms=false,
- s=>s.application.answers.dob='01/01/1990',s=>s.application.category='standard',s=>s.application.feePence=2000,
+ s=>s.application.answers.dob='31/02/1990',s=>s.application.category='standard',s=>s.application.feePence=2000,
  s=>s.application.paymentStatus='awaiting_payment',s=>s.application.testData=true,s=>s.application.deletedAt=today,
  s=>s.application.answers.mobile='bad',s=>s.application.answers.mobile=config.sender,
  s=>s.payment={status:'paid'},s=>s.activation.status='pending',s=>s.activation.status='review_required',

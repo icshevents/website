@@ -1,6 +1,5 @@
 import {membershipMobileKey} from './membership-eligibility.ts';
-import {MEMBERSHIP_PRICING} from './membership-pricing.ts';
-import {britishToIso,quoteMembership,isStudentAge,MINOR_MEMBERSHIP_NOTICE,type Education,type MembershipQuote} from './membership.ts';
+import {britishToIso,quoteMembership,MINOR_MEMBERSHIP_NOTICE,type Education,type MembershipQuote} from './membership.ts';
 export type MembershipAnswers={mobileVerificationId?:string;kind:''|'new'|'renewal';firstName:string;lastName:string;dob:string;mobile:string;email:string;education:Education;studentDeclaration:boolean;terms:boolean;accuracy:boolean;whatsappInvitation?:boolean;communicationsNotice?:'2026-11-06-membership-service-v1'|'2026-11-06-all-tiers-v2'};
 export type FieldErrors=Partial<Record<keyof MembershipAnswers,string>>;
 export const EMPTY_ANSWERS:MembershipAnswers={kind:'',firstName:'',lastName:'',dob:'',mobile:'',email:'',education:'no',studentDeclaration:false,terms:false,accuracy:false,whatsappInvitation:false};
@@ -10,7 +9,7 @@ export function getQuote(values:MembershipAnswers,on:string):MembershipQuote|nul
   return quoteMembership(dob,values.education,on);
  }catch{return null}
 }
-export function registrationAgeError(quote:MembershipQuote|null):string|undefined {return quote&&quote.age<MEMBERSHIP_PRICING.registrationMinimumAge?MINOR_MEMBERSHIP_NOTICE:undefined;}
+export function registrationAgeError(quote:MembershipQuote|null):string|undefined {return quote?.category==='minor'?MINOR_MEMBERSHIP_NOTICE:undefined;}
 export function validateStep(values:MembershipAnswers,step:number,on:string):FieldErrors {
  const errors:FieldErrors={};const quote=getQuote(values,on);
  if(step===1){
@@ -34,7 +33,7 @@ export function updateAnswer<K extends keyof MembershipAnswers>(values:Membershi
  const next={...values,[key]:value,...(key!=='accuracy'?{accuracy:false}:{})};
  if(['kind','email','mobile','firstName','lastName'].includes(key))delete next.mobileVerificationId;
  if(key==='firstName'||key==='lastName')next.studentDeclaration=false;
- if(key==='dob'||key==='education'){next.studentDeclaration=false;const quote=getQuote(next,on);if(!quote||!isStudentAge(quote.age))next.education='no';}
+ if(key==='dob'||key==='education'){next.studentDeclaration=false;if(!getQuote(next,on))next.education='no';}
  if((getQuote(next,on)?.fee??0)===0)next.whatsappInvitation=false;
  return next;
 }
