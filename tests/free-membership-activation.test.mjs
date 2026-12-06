@@ -5,8 +5,8 @@ import {paymentConfiguration,paymentRequestOrigin,StripeMembershipClient} from '
 import {confirmationContent} from '../lib/form-emails/core.ts';
 const app=()=>({mode:'live',testData:false,deletedAt:null,feePence:0,paymentStatus:'not_required',category:'student',biginSyncStatus:'synced',createdAt:'2026-10-27T10:00:00Z',answers:{kind:'new',firstName:'Free',lastName:'Student',email:'free@example.invalid',mobile:'07700900123',dob:'27/10/2009',education:'yes',studentDeclaration:true,terms:true,accuracy:true}});
 test('only eligible saved live student applications activate for free, including age boundaries',()=>{
- for(const dob of ['27/10/2009','28/10/2004'])assert.equal(eligibleFreeMembership({...app(),answers:{...app().answers,dob}}),true);
- for(const dob of ['28/10/2009','27/10/2004','31/02/2006'])assert.equal(eligibleFreeMembership({...app(),answers:{...app().answers,dob}}),false);
+ for(const dob of ['27/10/2009','28/10/2004','27/10/2004','27/10/1961'])assert.equal(eligibleFreeMembership({...app(),answers:{...app().answers,dob}}),true);
+ for(const dob of ['28/10/2009','31/02/2006'])assert.equal(eligibleFreeMembership({...app(),answers:{...app().answers,dob}}),false);
  for(const patch of [{feePence:2000},{paymentStatus:'awaiting_payment'},{category:'standard'},{mode:'test',testData:true},{deletedAt:'2026-10-27'},{biginSyncStatus:'outcome_unknown'}])assert.equal(eligibleFreeMembership({...app(),...patch}),false);
  for(const patch of [{education:'no'},{studentDeclaration:false},{terms:false}])assert.equal(eligibleFreeMembership({...app(),answers:{...app().answers,...patch}}),false);
 });
