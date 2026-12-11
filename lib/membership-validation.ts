@@ -1,6 +1,7 @@
+import type { ReferralSnapshot } from './affiliates/core.ts';
 import {membershipMobileKey} from './membership-eligibility.ts';
 import {britishToIso,quoteMembership,MINOR_MEMBERSHIP_NOTICE,type Education,type MembershipQuote} from './membership.ts';
-export type MembershipAnswers={mobileVerificationId?:string;kind:''|'new'|'renewal';firstName:string;lastName:string;dob:string;mobile:string;email:string;education:Education;studentDeclaration:boolean;terms:boolean;accuracy:boolean;whatsappInvitation?:boolean;communicationsNotice?:'2026-11-06-membership-service-v1'|'2026-11-06-all-tiers-v2'};
+export type MembershipAnswers={mobileVerificationId?:string;kind:''|'new'|'renewal';firstName:string;lastName:string;dob:string;mobile:string;email:string;education:Education;studentDeclaration:boolean;terms:boolean;accuracy:boolean;whatsappInvitation?:boolean;referral?:ReferralSnapshot;communicationsNotice?:'2026-11-06-membership-service-v1'|'2026-11-06-all-tiers-v2'};
 export type FieldErrors=Partial<Record<keyof MembershipAnswers,string>>;
 export const EMPTY_ANSWERS:MembershipAnswers={kind:'',firstName:'',lastName:'',dob:'',mobile:'',email:'',education:'no',studentDeclaration:false,terms:false,accuracy:false,whatsappInvitation:false};
 export function getQuote(values:MembershipAnswers,on:string):MembershipQuote|null {

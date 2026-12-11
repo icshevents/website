@@ -1,3 +1,4 @@
+import { quoteReferral } from '../affiliates/server';
 import {activateFreeMembership,membershipActivation,publicActivation} from '../membership-activation/server';
 import {ensureWebsiteMemberId} from '../member-ids/server';
 import 'server-only';
@@ -15,7 +16,7 @@ import {membershipTestPricingEnabled,savedOwnerTestRate} from '../membership-tes
 import {membershipTypeForApplication} from '../membership-type';
 
 async function sync(application: MembershipApplication): Promise<MembershipBiginSyncOutcome> {
-  if (!['new', 'renewal'].includes(application.answers.kind) || (![0, 1500, 2000].includes(application.feePence)&&!savedOwnerTestRate(application))) return { status: 'failed', errorCode: 'INVALID_APPLICATION' };
+  if (!['new', 'renewal'].includes(application.answers.kind) || (!application.answers.referral&&![0, 1500, 2000].includes(application.feePence)&&!savedOwnerTestRate(application))) return { status: 'failed', errorCode: 'INVALID_APPLICATION' };
   try{membershipTypeForApplication(application);}catch{return {status:'failed',errorCode:'MEMBERSHIP_CATEGORY_INVALID'};}
   if (!application.biginRecordId) {
     const eligibility = await checkMembershipEligibilityWithOwnerTest({ kind: application.answers.kind as 'new' | 'renewal', firstName: application.answers.firstName, lastName: application.answers.lastName, email: application.answers.email, mobile: application.answers.mobile }, searchBiginMembershipRecords,process.env);
@@ -23,7 +24,7 @@ async function sync(application: MembershipApplication): Promise<MembershipBigin
   }
   const result = await syncTestMembershipApplication({
     id: application.id, kind: application.answers.kind as 'new' | 'renewal', mode: application.mode, testData: application.testData,
-    applicant: application.answers, annualFee: application.feePence / 100 as 0 | 1 | 15 | 20, category:application.category as 'standard'|'pensioner'|'student',
+    applicant: application.answers, annualFee: (application.answers.referral?.originalFee ?? application.feePence) / 100 as 0 | 1 | 15 | 20, category:application.category as 'standard'|'pensioner'|'student',
     biginContactId: application.biginRecordId,
     // The database cannot claim an unknown creation without a saved Contact ID.
     // A saved ID always causes readback only, never another Contact POST.
@@ -44,6 +45,7 @@ function dependencies(): MembershipApiDependencies {
   return {
     secret,
     checkIdentity: checkRetryMembershipEligibility,
+    quoteReferral:(code,identity,category,originalFee)=>quoteReferral(code,identity,category,originalFee,false),
     verifyMobileChange:validMobileProof,
     resume: resumeUnpaidApplication,
     retryReceipt: retryReceiptAllowed,

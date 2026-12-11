@@ -1,3 +1,4 @@
+import { validReferralAmount } from './affiliates/core.ts';
 import {londonDate} from './membership.ts';
 import {getQuote,validateApplication} from './membership-validation.ts';
 import {savedOwnerTestRate} from './membership-test-pricing.ts';
@@ -14,6 +15,6 @@ export function membershipTypeForApplication(app:MembershipApplication):BiginMem
  if(app.deletedAt||!Number.isFinite(created.getTime())||app.currency!=='GBP')throw new Error('MEMBERSHIP_CATEGORY_INVALID');
  const on=londonDate(created),quote=getQuote(app.answers,on);
  if(!quote||Object.keys(validateApplication(app.answers,on)).length||quote.category!==app.category||
-  (app.feePence!==quote.fee*100&&!savedOwnerTestRate(app)))throw new Error('MEMBERSHIP_CATEGORY_INVALID');
+  (app.answers.referral ? !validReferralAmount(app.answers.referral,quote.fee*100,app.feePence) : app.feePence!==quote.fee*100&&!savedOwnerTestRate(app)))throw new Error('MEMBERSHIP_CATEGORY_INVALID');
  return biginMembershipType(app.category);
 }

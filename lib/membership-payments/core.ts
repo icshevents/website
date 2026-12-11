@@ -1,3 +1,4 @@
+import { validReferralAmount, type ReferralSnapshot } from '../affiliates/core.ts';
 import {validStripeChargeId} from '../stripe-charge.ts';
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
 import {z} from 'zod';
@@ -39,13 +40,13 @@ export function verifyStripeEvent(raw:string,header:string,config:PaymentConfig,
  const event=z.object({id:z.string().regex(/^evt_[A-Za-z0-9]+$/),type:z.string(),livemode:z.boolean(),account:z.string().optional(),data:z.object({object:z.record(z.string(),z.unknown())})}).parse(JSON.parse(raw));
  if(event.livemode!==(config.mode==='live')||(event.account&&event.account!==config.account))throw new Error('Stripe event account mismatch');return event;
 }
-export type PaymentApplication={id:string;reference:string;mode:'test'|'live';category:string;feePence:number;currency:string;answers:{email:string;firstName?:string;lastName?:string}};
+export type PaymentApplication={id:string;reference:string;mode:'test'|'live';category:string;feePence:number;currency:string;answers:{email:string;firstName?:string;lastName?:string;referral?:ReferralSnapshot}};
 export function applicationAmount(a:PaymentApplication,config:PaymentConfig){
  if(config.mode==='live'&&config.testPricingEnabled===true&&savedOwnerTestRate(a))return 100;
  const amount=a.category==='standard'?MEMBERSHIP_PRICING.standardFee*100:a.category==='pensioner'?MEMBERSHIP_PRICING.pensionerFee*100:0;
- if(a.mode!==config.mode||a.currency!=='GBP'||a.feePence!==amount||![1500,2000].includes(amount))throw new Error('Application is not eligible for payment');return amount;
+ if(a.mode!==config.mode||a.currency!=='GBP'||![1500,2000].includes(amount)||(a.answers.referral ? !validReferralAmount(a.answers.referral,amount,a.feePence) : a.feePence!==amount))throw new Error('Application is not eligible for payment');return a.feePence;
 }
-/** Retain strict verification of historical receipts/refunds, never create a new discounted checkout. */
+/** Historical owner-test payments remain verifiable. */
 function verificationAmount(a:PaymentApplication,config:PaymentConfig){
  if(config.mode==='live'&&savedOwnerTestRate(a))return 100;
  if(a.mode===config.mode&&a.currency==='GBP'&&a.category==='standard'&&a.feePence===100&&
@@ -58,7 +59,7 @@ export class StripeMembershipClient{
  private config:PaymentConfig;private transport:typeof fetch;
  constructor(config:PaymentConfig,transport:typeof fetch=fetch){this.config=config;this.transport=transport;}
  async request(path:string,params?:URLSearchParams,idempotency?:string):Promise<Record<string,any>>{
-  if(!/^\/(account|checkout\/sessions(?:\/cs_[A-Za-z0-9_]+)?|payment_intents\/pi_[A-Za-z0-9]+(?:\/cancel)?|charges\/(?:ch|py)_[A-Za-z0-9]+)(\?[^#]*)?$/.test(path))throw new Error('Invalid Stripe operation');
+  if(!/^\/(account|checkout\/sessions(?:\/cs_[A-Za-z0-9_]+)?|payment_intents\/pi_[A-Za-z0-9]+(?:\/cancel)?|charges\/(?:ch|py)_[A-Za-z0-9]+|disputes\/dp_[A-Za-z0-9]+)(\?[^#]*)?$/.test(path))throw new Error('Invalid Stripe operation');
   const response=await this.transport('https://api.stripe.com/v1'+path,{method:params?'POST':'GET',headers:{Authorization:`Bearer ${this.config.key}`,'Stripe-Version':'2026-09-30.endive',...(params?{'Content-Type':'application/x-www-form-urlencoded'}:{}),...(idempotency?{'Idempotency-Key':idempotency}:{})},body:params,cache:'no-store',signal:AbortSignal.timeout(18000)});
   if(!response.ok)throw Object.assign(new Error('Stripe payment service unavailable'),{code:`STRIPE_HTTP_${response.status}`});return await response.json();
  }
@@ -73,6 +74,14 @@ export class StripeMembershipClient{
    'metadata[purpose]':'icsh_website_membership_v1','metadata[application_id]':a.id,'metadata[account_id]':this.config.account,
    'payment_intent_data[metadata][purpose]':'icsh_website_membership_v1','payment_intent_data[metadata][application_id]':a.id,
    integration_identifier:'icsh_membership_portal_zqvnmhtr','adaptive_pricing[enabled]':'false'});
+  if(a.answers.referral){
+   const r=a.answers.referral;
+   const metadata={affiliate_id:r.affiliateId,referral_code_id:r.codeId,referral_id:a.id,membership_category:a.category,original_fee_pence:r.originalFee,discount_pence:r.discount,final_fee_pence:a.feePence,commission_rate_bps:r.commissionRate};
+   for(const [name,value] of Object.entries(metadata)){
+    params.set(`metadata[${name}]`,String(value));
+    params.set(`payment_intent_data[metadata][${name}]`,String(value));
+   }
+  }
   const session=await this.request('/checkout/sessions',params,`icsh-membership-v1-${this.config.account}-${this.config.mode}-${a.id}${attempt?'-retry-'+attempt:''}`);
   this.validateSession(session,a);return session;
  }
@@ -80,6 +89,7 @@ export class StripeMembershipClient{
  validateSession(session:Record<string,any>,a:PaymentApplication){
   const amount=verificationAmount(a,this.config);
   if(!/^cs_[A-Za-z0-9_]+$/.test(session.id)||session.livemode!==(this.config.mode==='live')||session.mode!=='payment'||session.currency!=='gbp'||session.amount_total!==amount||session.client_reference_id!==a.id||session.metadata?.purpose!=='icsh_website_membership_v1'||session.metadata?.application_id!==a.id||session.metadata?.account_id!==this.config.account)throw new Error('Checkout does not match this application');
+  if(a.answers.referral&&(session.metadata?.referral_id!==a.id||session.metadata?.affiliate_id!==a.answers.referral.affiliateId||session.metadata?.referral_code_id!==a.answers.referral.codeId))throw new Error('Checkout referral does not match this application');
  }
  checkoutUrl(session:Record<string,any>){let url;try{url=new URL(session.url);}catch{throw new Error('Checkout unavailable');}if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com')throw new Error('Checkout unavailable');return url.href;}
  verifiedOutcome(session:Record<string,any>,a:PaymentApplication){

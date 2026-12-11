@@ -41,23 +41,29 @@ const terms=[
  ['Refund Policy.','Membership fees are non-refundable under any circumstances once payment has been received.'],
  ['Communication and Notifications.','By submitting, you agree to receive ICSH membership communications by email, SMS and WhatsApp, including membership confirmations and the members-only group invitation once your membership is active (after verified payment where a fee applies). Promotional marketing preferences are handled separately.'],
 ];
-export default function MembershipForm({today:initialToday,renewal=false,newMember=false,paymentsEnabled=false}:{today:string;renewal?:boolean;newMember?:boolean;paymentsEnabled?:boolean}) {
+export default function MembershipForm({today:initialToday,renewal=false,newMember=false,paymentsEnabled=false,referralEnabled=false,referralRenewals=false,initialReferral=''}:{today:string;renewal?:boolean;newMember?:boolean;paymentsEnabled?:boolean;referralEnabled?:boolean;referralRenewals?:boolean;initialReferral?:string}) {
  const [today,setToday]=useState(initialToday);
  const [values,setValues]=useState<MembershipAnswers>({...EMPTY_ANSWERS,kind:renewal?'renewal':newMember?'new':''});
  const [step,setStep]=useState(1);const [errors,setErrors]=useState<FieldErrors>({});
  const [submitting,setSubmitting]=useState(false);const [paymentRedirectError,setPaymentRedirectError]=useState('');const [submissionError,setSubmissionError]=useState('');const [receipt,setReceipt]=useState<SavedApplication|null>(null);
  const [checkingDelivery,setCheckingDelivery]=useState(false);const [deliveryError,setDeliveryError]=useState('');const deliveryNotice=useRef<HTMLParagraphElement>(null);const [checkingMembership,setCheckingMembership]=useState(false);const [eligibility,setEligibility]=useState<MembershipEligibility|null>(null);const [membershipCheckError,setMembershipCheckError]=useState('');const membershipNotice=useRef<HTMLDivElement>(null);
  const [mobileProof,setMobileProof]=useState<{id:string;token:string}|null>(null);const [mobileBusy,setMobileBusy]=useState(false);const [mobilePhase,setMobilePhase]=useState<'confirm'|'code'>('confirm');const [mobileChallenge,setMobileChallenge]=useState('');const [mobileCode,setMobileCode]=useState('');const [mobileError,setMobileError]=useState('');const mobileDialog=useRef<HTMLDialogElement>(null);const mobileCodeInput=useRef<HTMLInputElement>(null);
- const busy=submitting||checkingDelivery||checkingMembership||mobileBusy;
+ const [referral,setReferral]=useState(initialReferral);
+ const [referralPrice,setReferralPrice]=useState<{key:string;code:string;originalFee:number;discount:number;total:number}|null>(null);
+ const [referralNotice,setReferralNotice]=useState('');
+ const [checkingReferral,setCheckingReferral]=useState(false);
+ const busy=checkingReferral||submitting||checkingDelivery||checkingMembership||mobileBusy;
  const submissionLock=useRef(false);const attempt=useRef<SubmissionAttempt|null>(null);
  const heading=useRef<HTMLHeadingElement>(null);const errorSummary=useRef<HTMLDivElement>(null);const mounted=useRef(false);
  const [checkedPrice,setCheckedPrice]=useState<{key:string;feePence:number}|null>(null);
  const priceKey=JSON.stringify([values.email.trim().toLowerCase(),values.dob,values.education,today]);
+ const referralKey=JSON.stringify([priceKey,values.kind,values.firstName,values.lastName,values.mobile,referral.trim().toUpperCase()]);
+ const applied=referralPrice?.key===referralKey?referralPrice:null;
  const baseQuote=getQuote(values,today);
- const quote=baseQuote&&checkedPrice?.key===priceKey?{...baseQuote,fee:checkedPrice.feePence/100}:baseQuote;
+ const quote=baseQuote&&checkedPrice?.key===priceKey?{...baseQuote,fee:(applied?.total??checkedPrice.feePence)/100}:baseQuote;
  const renewalStatus=values.kind==='renewal'&&eligibility?.status==='allowed'?eligibility.renewal:undefined;
  useEffect(()=>{if(mounted.current)heading.current?.focus({preventScroll:false});mounted.current=true;},[step]);
- function change<K extends keyof MembershipAnswers>(key:K,value:MembershipAnswers[K]) {if(submissionLock.current)return;if(['kind','email','mobile','firstName','lastName'].includes(key))setMobileProof(null);if(['email','dob','education'].includes(key))setCheckedPrice(null);attempt.current=null;setReceipt(null);setEligibility(null);setMembershipCheckError('');setSubmissionError('');setDeliveryError('');const on=londonDate();setToday(on);const ageError=key==='dob'?registrationAgeError(getQuote({...values,[key]:value},on)):undefined;setValues(current=>{const next=updateAnswer(current,key,value,on);return key==='education'?{...next,studentDeclaration:value==='yes'}:next;});setErrors(current=>({...current,[key]:ageError,...(key==='dob'||key==='education'?{studentDeclaration:undefined,education:undefined}:{}),...(key==='education'&&value==='yes'&&getQuote(values,on)?{dob:undefined}:{})}));}
+ function change<K extends keyof MembershipAnswers>(key:K,value:MembershipAnswers[K]) {if(submissionLock.current)return;if(['kind','email','mobile','firstName','lastName','dob','education'].includes(key)){setReferralPrice(null);setReferralNotice('');}if(['kind','email','mobile','firstName','lastName'].includes(key))setMobileProof(null);if(['email','dob','education'].includes(key))setCheckedPrice(null);attempt.current=null;setReceipt(null);setEligibility(null);setMembershipCheckError('');setSubmissionError('');setDeliveryError('');const on=londonDate();setToday(on);const ageError=key==='dob'?registrationAgeError(getQuote({...values,[key]:value},on)):undefined;setValues(current=>{const next=updateAnswer(current,key,value,on);return key==='education'?{...next,studentDeclaration:value==='yes'}:next;});setErrors(current=>({...current,[key]:ageError,...(key==='dob'||key==='education'?{studentDeclaration:undefined,education:undefined}:{}),...(key==='education'&&value==='yes'&&getQuote(values,on)?{dob:undefined}:{})}));}
  function blur(key:keyof MembershipAnswers,stage:number){setErrors(current=>({...current,[key]:validateStep(values,stage,londonDate())[key]}));}
  function showErrors(next:FieldErrors){setErrors(next);requestAnimationFrame(()=>errorSummary.current?.focus());}
  function goTo(next:number){if(submissionLock.current)return;setErrors({});setSubmissionError('');setDeliveryError('');setStep(next);}
@@ -85,6 +91,7 @@ export default function MembershipForm({today:initialToday,renewal=false,newMemb
    if((checked.mobileChanged||checked.nameChanged)&&(!mobileProof||mobileProof.id!==values.mobileVerificationId)){setMobilePhase('confirm');setMobileError('');setMobileCode('');setMobileChallenge('');mobileDialog.current?.showModal();return;}
   }
   goTo(step+1);
+  if(step===1&&referralEnabled&&referral&&(values.kind==='new'||referralRenewals)&&baseQuote&&baseQuote.fee>0)void applyReferral();
  }
  function closeMobileDialog(){if(mobileBusy)return;mobileDialog.current?.close();requestAnimationFrame(()=>document.getElementById(eligibility?.status==='allowed'&&eligibility.nameChanged?'firstName':'mobile')?.focus());}
  async function requestMobileCode(){
@@ -106,8 +113,25 @@ export default function MembershipForm({today:initialToday,renewal=false,newMemb
   }catch(error){setMobileError(error instanceof Error&&!['TypeError','TimeoutError','AbortError'].includes(error.name)?error.message:'The code could not be verified. Please try again.');}
   finally{submissionLock.current=false;setMobileBusy(false);}
  }
+ async function applyReferral(){
+  if(submissionLock.current||!referral.trim())return;
+  const code=referral.trim().toUpperCase();
+  submissionLock.current=true;setCheckingReferral(true);setReferralPrice(null);setReferralNotice('');
+  try{
+   const response=await fetch('/api/affiliate',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(30000),body:JSON.stringify({action:'quote',code,identity:{kind:values.kind,email:values.email,firstName:values.firstName,lastName:values.lastName,mobile:values.mobile},dob:values.dob,education:values.education})});
+   const body=await response.json();
+   if(!response.ok||![body.originalFee,body.discount,body.total].every(Number.isInteger))throw new Error(body.error||'The referral code could not be checked.');
+   attempt.current=null;setReferralPrice({key:referralKey,code,originalFee:body.originalFee,discount:body.discount,total:body.total});
+   setReferralNotice(`Referral code applied. You save ${priceLabel(body.discount/100)} on your membership fee.`);
+  }catch(error){setReferralNotice(error instanceof Error&&error.name==='Error'?error.message:'The referral code could not be checked. Please try again.');}
+  finally{submissionLock.current=false;setCheckingReferral(false);}
+ }
  async function complete(){
   if(submissionLock.current)return;
+  if(referralEnabled&&referral.trim()&&(values.kind==='new'||referralRenewals)&&baseQuote?.fee&&!applied){
+   setReferralNotice('Apply the referral code or clear the field before submitting.');
+   document.getElementById('referral-code')?.focus();return;
+  }
   const on=londonDate();setToday(on);
   // The final Submit action acknowledges the adjacent terms, privacy and accuracy notice.
   const submittedValues=acknowledgeMembershipSubmission(values,on);const next=validateApplication(submittedValues,on);
@@ -121,7 +145,7 @@ export default function MembershipForm({today:initialToday,renewal=false,newMemb
    const session:unknown=await sessionResponse.json().catch(()=>null);
    if(!sessionResponse.ok||!object(session)||session.ok!==true||session.mode!=='live'||session.available!==true||typeof session.csrf!=='string'||!/^[a-f0-9]{64}$/i.test(session.csrf))throw new Error(responseMessage(session)||'Submissions are not available right now. Your answers are still here; please try again later.');
    saveStarted=true;
-   const response=await fetch('/api/membership/applications',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:JSON.stringify({...attempt.current,answers:submittedValues,...(mobileProof?{mobileProofToken:mobileProof.token}:{}),testData:false,website:''}),signal:AbortSignal.timeout(30000)});
+   const response=await fetch('/api/membership/applications',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:JSON.stringify({...attempt.current,answers:submittedValues,...(applied?{referral:{code:applied.code,total:applied.total}}:{}),...(mobileProof?{mobileProofToken:mobileProof.token}:{}),testData:false,website:''}),signal:AbortSignal.timeout(30000)});
    const body:unknown=await response.json().catch(()=>null);
    const confirmed=object(body)&&body.ok===true?savedApplication(body.application):null;
    if(!response.ok||!confirmed){
@@ -170,7 +194,7 @@ export default function MembershipForm({today:initialToday,renewal=false,newMemb
   }
   if(formatted!==values.dob)change('dob',formatted);
  }
- function startAgain(){if(submissionLock.current)return;setMobileProof(null);mobileDialog.current?.close();setCheckedPrice(null);attempt.current=null;setReceipt(null);setEligibility(null);setMembershipCheckError('');setSubmissionError('');setDeliveryError('');setValues({...EMPTY_ANSWERS});setErrors({});setStep(1);}
+ function startAgain(){if(submissionLock.current)return;setReferral('');setReferralPrice(null);setReferralNotice('');setMobileProof(null);mobileDialog.current?.close();setCheckedPrice(null);attempt.current=null;setReceipt(null);setEligibility(null);setMembershipCheckError('');setSubmissionError('');setDeliveryError('');setValues({...EMPTY_ANSWERS});setErrors({});setStep(1);}
  const fieldError=(key:keyof MembershipAnswers)=>errors[key]?<span className="field-error" id={`${key}-error`}>{errors[key]}</span>:null;
  function textField(key:'firstName'|'lastName'|'email',label:string,type='text') {return <div className="form-field"><label htmlFor={key}>{label} <span aria-hidden="true">*</span></label><input id={key} type={type} autoComplete="off" required maxLength={key==='email'?254:80} value={values[key]} onChange={event=>change(key,event.target.value)} onBlur={()=>blur(key,1)} aria-invalid={Boolean(errors[key])} aria-describedby={[key==='email'?'test-email-hint':'',errors[key]?`${key}-error`:''].filter(Boolean).join(' ')||undefined} placeholder={key==='email'?'you@example.com':undefined}/>{key==='email'&&<span className="field-hint" id="test-email-hint">Use a separate email address for each member.{values.kind!=='renewal'&&' Full-time students should use their student email address to register.'}</span>}{fieldError(key)}</div>}
  const summary=<aside className="membership-live-summary" aria-label="Your ICSH membership"><span className="tag">12 months of belonging</span><h3>Your ICSH Membership</h3><div className="live-summary-price" aria-live="polite" aria-atomic="true">{quote?priceLabel(quote.fee):'—'}{quote&&<small>Annual membership fee · GBP</small>}</div><dl><div><dt>Membership Type</dt><dd>{quote?.label||'Calculated automatically'}</dd></div><div><dt>Membership Duration</dt><dd>{MEMBERSHIP_PRICING.durationMonths} Months</dd></div>{quote&&<div><dt>Your age</dt><dd>{quote.age}</dd></div>}</dl><p className="quiet-note">Paid membership starts after verified payment; free membership starts after ICSH confirmation.</p></aside>;
@@ -206,7 +230,7 @@ export default function MembershipForm({today:initialToday,renewal=false,newMemb
       <strong>{renewalStatus.status==='active'?'Active ICSH member':'Inactive ICSH member, please renew.'}</strong>
       {renewalStatus.status==='active'&&<p>Your membership is active until {membershipDateLabel(renewalStatus.currentExpiry)}. If you renew now, the extra 12 months start on that date and your membership will expire on {membershipDateLabel(renewalStatus.renewedExpiry)}.</p>}
      </div>}
-     <p>Check your details and annual fee before submitting.</p>{mobileProof&&<p className="notice">Your updated details have been verified. We’ll save them to your membership record once your renewal is confirmed.</p>}<dl className="review-details"><div><dt>Name</dt><dd>{values.firstName} {values.lastName}</dd></div><div><dt>Date of birth</dt><dd>{values.dob}</dd></div><div><dt>Email</dt><dd>{values.email}</dd></div><div><dt>Mobile</dt><dd>{values.mobile}</dd></div></dl><div className="membership-fee-detail"><span>Annual membership fee</span><strong>{quote?priceLabel(quote.fee):'—'}</strong><p>{paymentsEnabled?'If a fee is due, secure checkout opens after your application is saved.':'No payment is collected through this form.'}</p></div>
+     <p>Check your details and annual fee before submitting.</p>{referralEnabled&&(values.kind==='new'||referralRenewals)&&Boolean(baseQuote?.fee)&&<div className="membership-fee-detail"><label htmlFor="referral-code">Referral / Affiliate Code</label><input id="referral-code" value={referral} maxLength={32} disabled={busy} onChange={event=>{setReferral(event.target.value);setReferralPrice(null);setReferralNotice('');attempt.current=null;}}/><button type="button" className="button outline" onClick={applyReferral} disabled={busy||!referral.trim()}>{checkingReferral?'Checking code…':'Apply Code'}</button>{referralNotice&&<p role="status">{referralNotice}</p>}{applied&&<dl><div><dt>Original membership fee</dt><dd>{priceLabel(applied.originalFee/100)}</dd></div><div><dt>Referral discount</dt><dd>{priceLabel(applied.discount/100)}</dd></div><div><dt>Revised total</dt><dd>{priceLabel(applied.total/100)}</dd></div></dl>}</div>}{mobileProof&&<p className="notice">Your updated details have been verified. We’ll save them to your membership record once your renewal is confirmed.</p>}<dl className="review-details"><div><dt>Name</dt><dd>{values.firstName} {values.lastName}</dd></div><div><dt>Date of birth</dt><dd>{values.dob}</dd></div><div><dt>Email</dt><dd>{values.email}</dd></div><div><dt>Mobile</dt><dd>{values.mobile}</dd></div></dl><div className="membership-fee-detail"><span>Annual membership fee</span><strong>{quote?priceLabel(quote.fee):'—'}</strong><p>{paymentsEnabled?'If a fee is due, secure checkout opens after your application is saved.':'No payment is collected through this form.'}</p></div>
      <details className="membership-terms" id="membership-terms"><summary>Read the membership terms</summary>{terms.map(([title,body])=><div key={title}><h5>{title}</h5><p>{body}</p></div>)}</details>
     </>}
 

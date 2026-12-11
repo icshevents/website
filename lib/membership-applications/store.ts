@@ -1,3 +1,4 @@
+import { referralSnapshot } from '../affiliates/core.ts';
 import {MEMBERSHIP_COMMUNICATIONS_NOTICE_VERSIONS} from '../membership-communications.ts';
 // Server-side only. The default client uses the existing protected Supabase secret.
 // Public routes must return a receipt projection, never a complete stored record.
@@ -29,6 +30,7 @@ const answers = z.object({
   education: z.enum(['', 'yes', 'no']), studentDeclaration: z.boolean(), terms: z.literal(true), accuracy: z.literal(true),
   mobileVerificationId:z.string().uuid().optional(),
   whatsappInvitation: z.boolean().optional(),
+  referral:referralSnapshot.optional(),
   communicationsNotice: z.enum(MEMBERSHIP_COMMUNICATIONS_NOTICE_VERSIONS).optional(),
 }).strict();
 const saveInput = z.object({
@@ -62,6 +64,7 @@ function unavailable(): MembershipStoreError {
   return new MembershipStoreError('MEMBERSHIP_STORAGE_UNAVAILABLE', 503, 'Membership application storage is temporarily unavailable.');
 }
 function databaseError(code?: string): MembershipStoreError {
+  if (code === 'P2100') return new MembershipStoreError('MEMBERSHIP_REFERRAL_CHANGED',409,'Referral quote unavailable.');
   if (code === 'P2001') return new MembershipStoreError('MEMBERSHIP_EMAIL_IN_USE', 409, 'An application already uses this email address.');
   if (code === 'P2002') return new MembershipStoreError('MEMBERSHIP_PHONE_IN_USE', 409, 'This application needs organiser review. Shared mobile numbers are allowed.');
   if (code === '23505') return new MembershipStoreError('MEMBERSHIP_REQUEST_CONFLICT', 409, 'This application reference is already in use. Keep your details and retry with a new application.');
@@ -105,7 +108,7 @@ export async function saveMembershipApplication(input: SaveMembershipApplication
   const parsed = saveInput.safeParse(input);
   if (!parsed.success) throw invalidInput();
   const value = parsed.data, db = database(supplied);
-  const raw = await result(() => db.rpc('icsh_membership_application_save', {
+  const raw = await result(() => db.rpc(value.answers.referral ? 'icsh_affiliate_save_membership' : 'icsh_membership_application_save', {
     p_id: value.id, p_mode: value.mode, p_request_hash: value.requestHash, p_capability_hash: value.capabilityHash,
     p_answers: value.answers, p_category: value.category, p_fee_pence: value.feePence, p_payment_status: value.paymentStatus,
   }));
