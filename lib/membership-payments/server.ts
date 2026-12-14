@@ -74,7 +74,7 @@ export async function handleMembershipPayment(request:Request,id:string){
   if(JSON.stringify(JSON.parse(await boundedBody(request,1024)))!=='{}')return json({error:'Invalid payment request.'},400);
   if(application.feePence===0)return json({paymentRequired:false});
   if(!config)return json({error:'Online membership payments are not available yet. Your application remains saved.'},503);
-  if(![1500,2000].includes(application.feePence)&&!(config.testPricingEnabled===true&&savedOwnerTestRate(application)))return json({error:'This test payment offer has ended. Contact ICSH if you need help with a saved test application.'},409);
+  if(!application.answers.referral&&![1500,2000].includes(application.feePence)&&!(config.testPricingEnabled===true&&savedOwnerTestRate(application)))return json({error:'This test payment offer has ended. Contact ICSH if you need help with a saved test application.'},409);
   const db=createEventService();
   const prepared=await db.rpc('icsh_membership_payment_prepare',{p_application_id:id,p_account_id:config.account,p_mode:config.mode});
   if(prepared.error||!prepared.data)throw new Error('PAYMENT_PREPARATION_FAILED');
@@ -119,7 +119,7 @@ export async function handleMembershipPayment(request:Request,id:string){
   return json({error:'Payment could not be opened or checked. Your application is saved. Retry this same confirmation, or contact ICSH with its reference.'},503);
  }
 }
-const supported=new Set(['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired','charge.refunded','charge.dispute.created']);
+const supported=new Set(['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired','charge.refunded','charge.dispute.created','charge.dispute.closed']);
 export async function handleStripeMembershipWebhook(request:Request){
  const config=paymentConfiguration(process.env,false);if(!config)return json({error:'Webhook unavailable.'},503);
  let event;
@@ -145,6 +145,17 @@ export async function handleStripeMembershipWebhook(request:Request){
   if(sessionId&&sessionId!==payment.session_id){
    const old=await createEventService().from('icsh_membership_checkout_history').select('session_id').eq('application_id',id).eq('session_id',String(sessionId)).maybeSingle();
    if(old.error)throw new Error('CHECKOUT_HISTORY_UNAVAILABLE');if(old.data)return json({received:true});throw new Error('CHECKOUT_MAPPING_MISMATCH');
+  }
+  if(event.type==='charge.dispute.closed'){
+   if(!app.answers.referral)return json({received:true});
+   stage='verify_closed_dispute';
+   if(typeof object.id!=='string'||!/^dp_[A-Za-z0-9]+$/.test(object.id))throw new Error('INVALID_DISPUTE_REFERENCE');
+   const dispute=await client.request('/disputes/'+object.id);
+   if(dispute.id!==object.id||dispute.livemode!==(config.mode==='live')||dispute.currency!=='gbp'||!Number.isSafeInteger(dispute.amount)||
+      dispute.payment_intent!==payment.payment_intent_id||dispute.charge!==payment.charge_id||!['won','lost','warning_closed','prevented'].includes(dispute.status))throw new Error('INVALID_DISPUTE_EVIDENCE');
+   const saved=await createEventService().rpc('icsh_affiliate_record_dispute',{p_id:id,p_dispute:dispute.id,p_intent:dispute.payment_intent,p_charge:dispute.charge,p_outcome:dispute.status,p_amount:dispute.amount});
+   if(saved.error)throw new Error('DISPUTE_RECONCILIATION_FAILED');
+   return json({received:true});
   }
   if(!sessionId)sessionId=payment.session_id;
   if(typeof sessionId!=='string')throw new Error('CHECKOUT_MAPPING_PENDING');

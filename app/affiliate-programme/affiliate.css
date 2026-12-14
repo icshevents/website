@@ -1,0 +1,15 @@
+.affiliate-form { display: grid; gap: 1rem; align-items: start; }
+.affiliate-form > label { display: grid; gap: .35rem; }
+.affiliate-form label.affiliate-check { display: flex; gap: .65rem; align-items: start; }
+.affiliate-check input { margin-top: .4rem; }
+.affiliate-form input:not([type=checkbox]), .affiliate-form select, .affiliate-form textarea { padding: .65rem; border: 1px solid #818d84; border-radius: 6px; font: inherit; color: inherit; background: white; min-width: 0; max-width: 100%; }
+.affiliate-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; }
+.affiliate-form .button { justify-self: start; }
+.affiliate-grid { display: grid; gap: 1.2rem; }
+.affiliate-form + .affiliate-form { margin-top: 1.2rem; }
+@media (min-width: 800px) { .affiliate-grid { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; } }
+
+.affiliate-public-example { overflow: auto; }
+.affiliate-public-example table { border-collapse: collapse; width: 100%; }
+.affiliate-public-example caption,.affiliate-public-example th,.affiliate-public-example td { padding: .45rem; text-align: left; }
+.affiliate-public-example th,.affiliate-public-example td { border-bottom: 1px solid #d7e2da; }
