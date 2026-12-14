@@ -10,7 +10,7 @@ export async function hubRpc(name:string,args:Record<string,unknown>={}){
 }
 export type EventDetail={capacityState?:{maximum:number|null;used:number;remaining:number|null;limitReached:boolean};event:HubEvent;planning:{notes:string;requirements:string;version:number};tasks:Task[];forms:{id:string;title:string;kind:string}[];history:{action:string;actor:string;occurred_at:string;changes:unknown}[]};
 export type PublicEvent={id:string;slug:string;content:EventContent;status:string;sourceType:string;sourceKey:string|null;bookingSlug?:string|null;bookingKey?:string|null;bookingLimitReached?:boolean;forms?:{title:string;url:string}[]};
-export async function publicEvents(slug?:string):Promise<PublicEvent[]|null>{
+export async function publicEvents(slug?:string,includeAddress=false):Promise<PublicEvent[]|null>{
  if(process.env.ICSH_EVENTS_HUB_ENABLED!=='true')return null;
  try{
   const db=createEventService(),r=await db.rpc('icsh_events_public',{p_slug:slug||null});
@@ -25,7 +25,7 @@ export async function publicEvents(slug?:string):Promise<PublicEvent[]|null>{
    const cfg=form?.data?.configuration;
    if(cfg){
     const rates=cfg.rates||cfg.prices;
-    content={...content,startsAt:cfg.startsAt||content.startsAt,endsAt:cfg.endsAt||content.endsAt,venue:cfg.venue||content.venue,address:'',bookingOpens:cfg.bookingOpens||null,bookingCloses:cfg.bookingCloses||null,bookingEnabled:content.bookingEnabled&&cfg.status==='published',
+    content={...content,startsAt:cfg.startsAt||content.startsAt,endsAt:cfg.endsAt||content.endsAt,venue:cfg.venue||content.venue,address:includeAddress?(cfg.address||(cfg.venue && cfg.venue!==content.venue?'':content.address)):'',bookingOpens:cfg.bookingOpens||null,bookingCloses:cfg.bookingCloses||null,bookingEnabled:content.bookingEnabled&&cfg.status==='published',
      ...(rates?{childTickets:rates.child!==undefined,prices:{member:rates.member,nonmember:rates.nonmember,child:rates.child??0,childNonmember:rates.childNonmember??rates.child??0,under5:rates.under5??0}}:{})};
    }
    return {...e,content,bookingLimitReached};

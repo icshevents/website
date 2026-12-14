@@ -90,9 +90,27 @@ export async function POST(req:Request){
   if(!card){await drop();return reply({member:null,error:'Your membership record has changed. Please sign in again or contact ICSH.'},401);}
   const {code,...info}=card;
   // Match the signed-in primary email exactly, including literal underscores.
-  const tickets=await db.from('icsh_gate_bookings').select('event_id,email,reference,places')
-   .ilike('email',contact.email.replace(/[\\%_]/g,'\\$&')).then(({data,error})=>error?null:data?.filter(row=>
-    row.email?.trim().toLowerCase()===contact.email).map(row=>({event:row.event_id,reference:row.reference,places:row.places}))??null,
+  const tickets=await db.from('icsh_gate_bookings').select('event_id,email,kind,booking_id,places')
+   .ilike('email',contact.email.replace(/[\\%_]/g,'\\$&')).then(async ({data,error})=>{
+    if(error||!data)return null;
+    const rows=data.filter(row=>row.email?.trim().toLowerCase()===contact.email);
+    const dates=new Map<string,string>();
+    // Only fetch timestamps for this member's confirmed bookings.
+    await Promise.all(['event','iftari'].map(async kind=>{
+     const ids=rows.filter(row=>row.kind===kind).map(row=>row.booking_id);
+     if(!ids.length)return;
+     try{
+      if(kind==='iftari'){
+       const {data}=await db.from('icsh_iftari_bookings').select('id,created_at').in('id',ids);
+       data?.forEach(row=>dates.set(kind+row.id,row.created_at));
+      }else{
+       const {data}=await db.from('icsh_submissions').select('id,submitted_at').in('id',ids);
+       data?.forEach(row=>dates.set(kind+row.id,row.submitted_at));
+      }
+     }catch{/* Keep confirmed tickets visible if a date lookup fails. */}
+    }));
+    return rows.map(row=>({event:row.event_id,places:row.places,bookedAt:dates.get(row.kind+row.booking_id)??null}));
+   },
    ()=>null);
   return reply({member:{...info,tickets,qr:code?await QRCode.toDataURL(code,{width:360,margin:4}):null}});
  }catch{return reply({error:'My ICSH is temporarily unavailable. Please try again shortly.'},503);}
