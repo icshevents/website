@@ -15,7 +15,8 @@ import { bookingInputSchema, quoteInputSchema, settingsSchema, quoteBooking, ver
 import { IftariStripeClient, bookingSource, iftariPurpose, type BookingRow } from './stripe';
 import {verifiedIftariPromotion,type VerifiedIftariPromotion} from '../event-discounts/server.ts';
 
-export const iftariCookie = '__Host-icsh-iftari';
+import {iftariCookie,resumeProofs} from './resume';
+export {iftariCookie};
 async function discountScope(){
  const db=createEventService();
  const r=await db.from('icsh_events').select('id').eq('source_type','iftari').eq('source_key',IFTARI_SLUG).eq('archived',false).maybeSingle();
@@ -66,7 +67,7 @@ const databaseErrors: Record<string, string> = {
   P2701: 'This booking request changed. Open your saved booking, or start a new booking.',
   P2702: 'This event is not open for bookings.', P2703: 'The event settings or prices changed. Review the latest summary and try again.',
   P2704: 'Under-5 pricing is awaiting confirmation.', P2705: capacityMessage, P2801: capacityMessage,
-  P2706: 'A member discount is already booked or reserved for one of these emails. Resume the existing booking, wait for its checkout to expire, or contact ICSH.',
+  P2706: 'A member discount is already booked or reserved for one of these emails. Use Resume Payment in the original browser, wait for the unpaid checkout to expire, or contact events@icsh.org.uk.',
 };
 function databaseError(error: { code?: string } | null): never {
   throw new IftariError(databaseErrors[error?.code || ''] || 'Your booking could not be saved. Retry the same booking details.', databaseErrors[error?.code || ''] ? 409 : 503);
@@ -100,6 +101,7 @@ export async function handleIftari(request: Request, path: string) {
     }
     const secret = process.env.SUPABASE_SECRET_KEY || '';
     if (!secret) throw new IftariError('The booking service is being prepared.', 503);
+    const proofs = resumeProofs(request.headers.get('cookie'),secret);
     const sessionName = process.env.NODE_ENV === 'production' ? '__Host-icsh-iftari-session' : 'icsh-iftari-session';
     const cookie = request.headers.get('cookie')?.split(';').map(v => v.trim()).find(v => v.startsWith(sessionName + '='))?.slice(sessionName.length + 1);
     const session = signedPublicSession(secret, cookie);
@@ -120,7 +122,18 @@ export async function handleIftari(request: Request, path: string) {
          if(!flags.error)discountCodesAvailable=flags.data===true;
         }catch{/* Feature is unavailable until the proposed staging migration is applied. */}
        }
-       return json({settings:path==='settings'?{...settings,capacity:null,...(access?.limitReached?{status:'closed'}:{})}:settings,
+       const pending: {id:string; expires:number; total:number}[] = [];
+       if (path === 'settings' && proofs.length) {
+         const {data} = await createEventService().from('icsh_iftari_bookings')
+           .select('id,capability_hash,status,checkout_expires,total').in('id', proofs.map(p=>p.id))
+           .eq('event_slug',IFTARI_SLUG).eq('status','pending').order('created_at',{ascending:false});
+         for (const row of data || []) {
+           const proof = proofs.find(p=>p.id===row.id);
+           if (proof && constantEqual(digest(proof.capability),row.capability_hash) && row.checkout_expires*1000>Date.now())
+             pending.push({id:row.id,expires:row.checkout_expires,total:row.total});
+         }
+       }
+       return json({pending,settings:path==='settings'?{...settings,capacity:null,...(access?.limitReached?{status:'closed'}:{})}:settings,
          limitReached:Boolean(access?.limitReached),discountCodesAvailable,csrf:session.csrf},200,sessionHeader);
       }
       const match = path.match(/^bookings\/([a-f0-9-]{36})$/);
@@ -214,10 +227,12 @@ export async function handleIftari(request: Request, path: string) {
     }
     const checkout = path.match(/^checkout\/([a-f0-9-]{36})$/);
     if (checkout) {
-      const value = z.object({ capability: z.string().regex(/^[a-f0-9]{64}$/) }).strict().parse(body);
-      const b = await iftariBooking(checkout[1], value.capability);
+      const value = z.object({ capability: z.string().regex(/^[a-f0-9]{64}$/).nullish() }).strict().parse(body);
+      const capability = value.capability ?? proofs.find(p=>p.id===checkout[1])?.capability;
+      if (!capability) throw new IftariError('Open the original booking browser or contact ICSH.', 403);
+      const b = await iftariBooking(checkout[1], capability);
       if (!b) throw new IftariError('Booking not found.', 404);
-      return openCheckout(request, b, value.capability);
+      return openCheckout(request, b, capability);
     }
     throw new IftariError('Page not found.', 404);
   } catch (error) {

@@ -67,11 +67,31 @@ export default function BookingForm({menu}:{menu?:IftariMenu}) {
   const [discountAvailable,setDiscountAvailable]=useState(false),[codeInput,setCodeInput]=useState(''),[appliedCode,setAppliedCode]=useState(''),[discountFeedback,setDiscountFeedback]=useState('');
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [saved, setSaved] = useState<{ id: string; capability: string } | null>(null);
   const [website, setWebsite] = useState(''), [notes, setNotes] = useState('');
+  const [pending,setPending] = useState<{id:string;expires:number;total:number}[]>([]);
+  useEffect(() => {
+    if (!pending.length) return;
+    const delay = Math.min(...pending.map(b=>b.expires))*1000-Date.now();
+    const timer = setTimeout(()=>setPending(list=>list.filter(b=>b.expires*1000>Date.now())),Math.max(0,delay+100));
+    return ()=>clearTimeout(timer);
+  },[pending]);
+  async function resume(id:string) {
+    setBusy(true); setError('');
+    try {
+      const response = await fetch('/api/iftari/checkout/'+id, {
+        method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':csrf},body:'{}'
+      });
+      const data = await response.json();
+      if (!response.ok || !(data.url || data.returnUrl)) throw new Error(data.error || 'Unable to resume payment.');
+      window.location.assign(data.url || data.returnUrl);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to resume payment.');
+    } finally { setBusy(false); }
+  }
   const quoteSequence = useRef(0);
   const donation = donationChoice === 'other' ? customDonation : donationChoice;
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/iftari/settings', { signal: controller.signal }).then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error); setSettings(data.settings);setFull(Boolean(data.limitReached));setDiscountAvailable(Boolean(data.discountCodesAvailable)); setCsrf(data.csrf); }).catch(e => { if (e.name !== 'AbortError') setError(e.message || 'The booking form is temporarily unavailable.'); });
+    fetch('/api/iftari/settings', { signal: controller.signal }).then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error); setSettings(data.settings);setFull(Boolean(data.limitReached));setDiscountAvailable(Boolean(data.discountCodesAvailable)); setPending(data.pending || []); setCsrf(data.csrf); }).catch(e => { if (e.name !== 'AbortError') setError(e.message || 'The booking form is temporarily unavailable.'); });
     return () => controller.abort();
   }, []);
   useEffect(() => {
@@ -136,6 +156,13 @@ export default function BookingForm({menu}:{menu?:IftariMenu}) {
   return <div className={`wrap ${styles.layout}`}><CapacityNotice open={full}/>
     <form onSubmit={submit} className={styles.form}>
       <div className={styles.bookingFields}>
+        {pending.map(b=><div className="notice" key={b.id}>
+          <p><strong>Unfinished booking · {gbp(b.total)}</strong></p>
+          <p>Continue your original booking by {new Date(b.expires*1000).toLocaleString('en-GB',{timeZone:'Europe/London',dateStyle:'medium',timeStyle:'short'})} UK time.</p>
+          <button className="button" type="button" disabled={busy} onClick={()=>resume(b.id)}>Resume Payment</button>{' '}
+          <Link href={`/ramadan-iftari-2027/confirmation?id=${b.id}`}>Review booking</Link>
+          {error && <p role="alert">{error}</p>}
+        </div>)}
         {!open && <div className={noticeStyles.banner} role="status"><h2>{settings.status === 'closed' ? 'Bookings are closed' : 'Bookings are not yet open'}</h2><p>{settings.status === 'closed' ? 'We are no longer accepting new bookings for this event.' : 'You can view the menu and ticket prices below. Bookings will open once the final arrangements are ready.'}</p></div>}
         <div className={styles.eventDetails}><span className="tag">Ramadan · Together as a community</span><h2>A warm welcome to your table.</h2><p>Join ICSH members, families and friends for Iftari at {settings.venue}. Share an evening of food, friendship and community.</p><p><strong>{eventWhen(settings)}</strong></p><MenuPopup menu={menu} eventTitle={settings.title}/></div>
         <div className={styles.fields}>
@@ -200,6 +227,7 @@ export default function BookingForm({menu}:{menu?:IftariMenu}) {
         <div className={styles.summaryFooter}><span className={styles.summaryContext}>Secure payment with Stripe<br/></span><Link href="/contact">Need help with your booking?</Link></div>
       </aside>
       <div className={styles.checkout}>
+        <p className={styles.note}>You have 30 minutes to pay. Return here in the same browser to resume payment.</p>
         <button type="submit" className="button" disabled={!open || busy || !quote || quotePending}>{busy ? 'Opening secure payment…' : saved ? 'Retry Secure Payment' : 'Proceed to Secure Payment'} <span aria-hidden="true">↗</span></button>
         <p className={styles.note}>Your places are confirmed after Stripe confirms successful payment. Card details are handled securely by Stripe.</p>
       </div>

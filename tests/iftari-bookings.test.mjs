@@ -111,3 +111,17 @@ test('ICSH10 mixed Iftari booking discounts all paid tickets and preserves the f
   await assert.rejects(verifiedIftariPromotion({...args,lookup:active}),/expired/);
  }
 });
+
+import {resumeProofs,iftariCookie} from '../lib/iftari/resume.ts';
+import {paymentReturnCookie} from '../lib/membership-payments/core.ts';
+test('Iftari resume requires signed proof bound to this booking and browser',()=>{
+  const id=randomUUID(), capability='a'.repeat(64), secret='fixture-secret';
+  const token=paymentReturnCookie(id,capability,secret);
+  const header=iftariCookie+'-'+id+'='+token;
+  assert.deepEqual(resumeProofs('other=abc; '+header,secret),[{id,capability}]);
+  assert.deepEqual(resumeProofs(null,secret),[]);
+  assert.deepEqual(resumeProofs(header,'different-secret'),[]);
+  assert.deepEqual(resumeProofs(header.replace(id,randomUUID()),secret),[]);
+  assert.deepEqual(resumeProofs(header.replace(capability,'b'.repeat(64)),secret),[]);
+  assert.deepEqual(resumeProofs(header.replace(token,paymentReturnCookie(id,capability,secret,Date.now()-90000000)),secret),[]);
+});
