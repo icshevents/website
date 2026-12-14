@@ -32,7 +32,7 @@ test('CSV preserves quotes, commas, newlines and protects spreadsheet formulas, 
 });
 test('free activation, renewal and refunded payments remain distinct in the exported report',()=>{
  const free=entry(1,{category:'student',feePence:0,paymentStatus:'not_required'});free.activation={status:'active',start_date:'2026-11-09',expiry_date:'2027-11-09'};free.memberId='ICSH-1001';
- assert.match(membershipExportRow(free),/"Student","0.00","No payment required"/);assert.match(membershipExportRow(free),/"active","2026-11-09","2027-11-09","ICSH-1001"/);
+ assert.match(membershipExportRow(free),/"Student","0.00","No payment required"/);assert.match(membershipExportRow(free),/"active","09\/11\/2026","09\/11\/2027","ICSH-1001"/);
  const renewal=entry(2);renewal.application.answers.kind='renewal';renewal.payment={status:'refunded',paid_at:'2026-11-09T08:05:00Z'};assert.match(membershipExportRow(renewal),/"Renewal"/);assert.match(membershipExportRow(renewal),/Refunded - review required/);
 });
 test('storage export excludes removed records, uses stable paging and rejects unsafe cursor input before a query',async()=>{

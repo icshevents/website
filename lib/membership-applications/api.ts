@@ -1,3 +1,5 @@
+import {membershipSourceSchema} from '../membership-source.ts';
+import { referralCode, referralMessage, type ReferralSnapshot } from '../affiliates/core.ts';
 import {MEMBERSHIP_COMMUNICATIONS_NOTICE_VERSION,MEMBERSHIP_COMMUNICATIONS_NOTICE_VERSIONS} from '../membership-communications.ts';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
@@ -9,6 +11,7 @@ import type { MembershipApplication, MembershipBiginSyncOutcome, SaveMembershipA
 import {testMembershipQuote,ownerTestEmail} from '../membership-test-pricing.ts';
 
 export type MembershipApiDependencies = {
+  quoteReferral?: (code:string,identity:MembershipIdentity,category:string,originalFee:number)=>Promise<ReferralSnapshot|null>;
   verifyMobileChange?:(answers:MembershipAnswers,token:string|undefined,applicationId:string,nameChanged?:boolean)=>Promise<boolean>;
   secret: string;
   available: () => Promise<boolean>;
@@ -39,6 +42,7 @@ const headers = {
 const uuid = z.string().uuid();
 const token = z.string().regex(/^[a-f0-9]{64}$/);
 const answersSchema = z.object({
+  source: membershipSourceSchema.optional(),
   kind: z.enum(['new', 'renewal']), firstName: z.string().max(80), lastName: z.string().max(80),
   dob: z.string().max(10), mobile: z.string().max(25), email: z.string().max(254),
   education: z.enum(['', 'yes', 'no']), studentDeclaration: z.boolean(), terms: z.boolean(), accuracy: z.boolean(),
@@ -48,6 +52,7 @@ const answersSchema = z.object({
 }).strict();
 const submissionSchema = z.object({
   requestKey: uuid, receiptToken: token, answers: answersSchema,mobileProofToken:token.optional(),
+  referral: z.object({code:referralCode,total:z.number().int().positive().max(2000)}).strict().optional(),
   testData: z.literal(false).optional().default(false), website: z.literal(''),
 }).strict();
 
@@ -64,6 +69,7 @@ class ApiError extends Error {
 }
 
 export function membershipFailure(error: unknown, operation: 'submission' | 'delivery' = 'submission'): Response {
+  if (error && typeof error === 'object' && 'code' in error && error.code === 'MEMBERSHIP_REFERRAL_CHANGED') return Response.json({ok:false,error:{code:error.code,message:referralMessage}},{status:409,headers});
   if (error instanceof ApiError) return Response.json({ ok: false, error: { code: error.code, message: error.message, ...(error.fields ? { fields: error.fields } : {}) } }, { status: error.status, headers });
   if (error && typeof error === 'object' && 'code' in error && error.code === 'MEMBERSHIP_REQUEST_CONFLICT') {
     return Response.json({ ok: false, error: { code: 'MEMBERSHIP_REQUEST_CONFLICT', message: 'This submission reference was already used with different answers. Review the form before trying again.' } }, { status: 409, headers });
@@ -132,6 +138,7 @@ export function membershipReceipt(application: MembershipApplication) {
     category: application.category, feePence: application.feePence, currency: application.currency,
     paymentStatus: application.paymentStatus, biginSyncStatus: application.biginSyncStatus,
     mode: application.mode,
+    ...(application.answers.referral ? {discount:application.answers.referral.discount,originalFee:application.answers.referral.originalFee} : {}),
   };
 }
 
@@ -197,7 +204,12 @@ export async function handleMembershipApplications(request: Request, deps: Membe
     }
     // Omit a declined option so older saved applications retain their retry hash.
     if (answers.whatsappInvitation !== true) delete answers.whatsappInvitation;
-    const requestHash = hash(JSON.stringify({ answers, mode: 'live', policy: '2026-10-22-live' }));
+    const requestedReferral = parsed.data.referral;
+    const requestHash = hash(JSON.stringify({ answers, mode: 'live', policy: '2026-10-22-live', ...(requestedReferral ? { referral:requestedReferral } : {}) }));
+    if (requestedReferral) {
+      const saved = await deps.get(parsed.data.requestKey.toLowerCase());
+      if (saved && equal(saved.requestHash,requestHash) && equal(saved.capabilityHash,hash(parsed.data.receiptToken))) return Response.json({ok:true,application:membershipReceipt(await deliverSavedMembershipApplication(saved,deps))},{headers});
+    }
     // This fresh server check cannot be skipped by bypassing the form or by
     // changing a browser's previous eligibility result.
     let eligibility: MembershipEligibility;
@@ -220,12 +232,18 @@ export async function handleMembershipApplications(request: Request, deps: Membe
       const message='Verify your updated details using the code sent to your membership email.';
       throw new ApiError(409,'MOBILE_VERIFICATION_REQUIRED',message,eligibility.nameChanged?{firstName:message}:{mobile:message});
     }
+    let snapshot: ReferralSnapshot | null = null;
+    if (requestedReferral) {
+      snapshot = answers.kind && deps.quoteReferral ? await deps.quoteReferral(requestedReferral.code,{kind:answers.kind,firstName:answers.firstName,lastName:answers.lastName,email:answers.email,mobile:answers.mobile},quote.category,quote.fee*100) : null;
+      if (!snapshot || snapshot.originalFee-snapshot.discount !== requestedReferral.total) throw new ApiError(409,'MEMBERSHIP_REFERRAL_CHANGED',referralMessage);
+      answers.referral = snapshot;
+    }
     const input:SaveMembershipApplicationInput = {
       id: parsed.data.requestKey.toLowerCase(), mode: 'live', requestHash, capabilityHash: hash(parsed.data.receiptToken),
       // Verification and the database binding must use the same number.
       // Keep the original request hash so an earlier submission can still be retried.
       answers: answers.mobileVerificationId ? { ...answers, mobile: membershipMobileKey(answers.mobile)! } : answers,
-      category: quote.category, feePence: quote.fee * 100,
+      category: quote.category, feePence: quote.fee * 100 - (snapshot?.discount ?? 0),
       paymentStatus: quote.fee > 0 ? 'awaiting_payment' : 'not_required',
     };
     const resumed=deps.resume?await deps.resume(input):null;

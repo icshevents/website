@@ -21,7 +21,8 @@
   "git": {
     "deploymentEnabled": {
       "main": false,
-      "feature/events-hub": false
+      "feature/events-hub": false,
+      "feature/membership-affiliate-hub": false
     }
   }
 }
