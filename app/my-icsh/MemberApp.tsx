@@ -1,17 +1,18 @@
 'use client';
+import Dashboard,{type CalendarEvent,type Ticket} from './Dashboard';
 import {useCallback,useEffect,useRef,useState} from 'react';
 
-type Card={name:string;memberId:string|null;type:string|null;status:string;expiry:string|null;qr:string|null};
+export type Card={tickets:Ticket[]|null;name:string;memberId:string|null;type:string|null;status:string;expiry:string|null;qr:string|null};
 async function post(action:string,fields:Record<string,string>={}){
  const res=await fetch('/api/my-icsh',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields})});
  const data=await res.json().catch(()=>null);
  if(!res.ok||!data)throw Error(data?.error||'Please try again shortly.');
  return data;
 }
-export default function MemberApp(){
+export default function MemberApp({events}:{events:CalendarEvent[]|null}){
  const [member,setMember]=useState<Card|null>(null),[stage,setStage]=useState<'load'|'email'|'code'|'retry'>('load');
  const [email,setEmail]=useState(''),[code,setCode]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const dialog=useRef<HTMLDialogElement>(null);
+
  const active=useRef(false);
  const run=useCallback(async(action:string,fields:Record<string,string>={})=>{
   if(active.current)return;
@@ -45,24 +46,12 @@ export default function MemberApp(){
   document.addEventListener('visibilitychange',check);
   return()=>{clearInterval(id);document.removeEventListener('visibilitychange',check);};
  },[member,run]);
+ if(member)return <Dashboard member={member} events={events} busy={busy} refresh={()=>void run('card')} logout={()=>void run('logout')}/>;
  const verify=stage==='code';
  return <div className="myicsh">
   <div className="mi-head"><h1>My ICSH</h1>{(member||stage==='retry')&&<button disabled={busy} onClick={()=>void run('logout')}>Sign out</button>}</div>
   {error&&<p role="alert">{error}</p>}
-  {member?<><div className="mi-card">
-   <div className="mi-head"><img src="/assets/icsh-logo.webp" width="60" height="60" alt="ICSH"/><strong>{member.status}</strong></div>
-   <h2>{member.name}</h2><span>{member.type||'ICSH membership'}</span>
-   <dl><div><dt>Membership ID</dt><dd>{member.memberId||'Not assigned'}</dd></div><div><dt>Expiry date</dt><dd>{member.expiry?new Date(member.expiry+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/London'}):'Unavailable'}</dd></div></dl>
-  </div>
-  {member.qr?<div className="mi-panel">
-   <h2>Event check-in</h2>
-   <button className="mi-qr" aria-label="Enlarge event QR code" onClick={()=>dialog.current?.showModal()}><img src={member.qr} alt="Event QR code"/></button>
-   <p>Tap to enlarge. Show this private code at the door for confirmed bookings made with your membership email.</p>
-   <p>Valid today only, UK time. Booked with a different email? Show your booking confirmation instead.</p>
-   <dialog ref={dialog}><img src={member.qr} alt="Your event entry QR"/><button onClick={()=>dialog.current?.close()}>Close</button></dialog>
-  </div>:<div className="mi-panel"><h2>Membership card unavailable</h2><p>Only active members can display a QR code. For an existing booking, show your confirmation to the organiser.</p></div>}
-  <div className="mi-actions"><a href="/events">Upcoming events</a><a href="/membership?category=renewal#join">Renew membership</a><button disabled={busy} onClick={()=>void run('card')}>{busy?'Checking…':'Refresh card'}</button><a href="/contact">Contact ICSH</a></div>
-  </>:stage==='load'?<p role="status">Checking your session…</p>:stage==='retry'?<button disabled={busy} onClick={()=>void run('card')}>Retry membership check</button>:
+  {stage==='load'?<p role="status">Checking your session…</p>:stage==='retry'?<button disabled={busy} onClick={()=>void run('card')}>Retry membership check</button>:
   <div className="mi-panel">
    <div className="mi-icon"><img src="/assets/icsh-logo.webp" width="76" height="76" alt=""/></div>
    <h2>{verify?'Check your email':'Member sign-in'}</h2>
