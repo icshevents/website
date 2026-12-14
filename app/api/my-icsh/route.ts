@@ -89,6 +89,11 @@ export async function POST(req:Request){
   const card=memberCard(contact,saved.data,await bigin.searchBiginContactsByEmail(contact.email));
   if(!card){await drop();return reply({member:null,error:'Your membership record has changed. Please sign in again or contact ICSH.'},401);}
   const {code,...info}=card;
-  return reply({member:{...info,qr:code?await QRCode.toDataURL(code,{width:360,margin:4}):null}});
+  // Match the signed-in primary email exactly, including literal underscores.
+  const tickets=await db.from('icsh_gate_bookings').select('event_id,email,reference,places')
+   .ilike('email',contact.email.replace(/[\\%_]/g,'\\$&')).then(({data,error})=>error?null:data?.filter(row=>
+    row.email?.trim().toLowerCase()===contact.email).map(row=>({event:row.event_id,reference:row.reference,places:row.places}))??null,
+   ()=>null);
+  return reply({member:{...info,tickets,qr:code?await QRCode.toDataURL(code,{width:360,margin:4}):null}});
  }catch{return reply({error:'My ICSH is temporarily unavailable. Please try again shortly.'},503);}
 }
