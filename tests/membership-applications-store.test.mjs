@@ -207,3 +207,14 @@ test('saved service acknowledgement retains its notice version and timestamp wit
  assert.equal(databaseResult.calls[0][2].p_answers.communicationsNotice,'2026-11-06-membership-service-v1');
  assert.equal((await getMembershipApplication(id,database(row()).db)).answers.communicationsNotice,undefined);
 });
+
+test('source labels pass through atomic storage and private readback without requiring historical sources',async()=>{
+ const source={method:'tagged_link',source:'whatsapp',medium:'messaging',campaign:'january',content:'group1'};
+ const value=input();value.answers={...value.answers,source};
+ const {db,calls}=database({application:row({answers:value.answers}),created:true});
+ const saved=await saveMembershipApplication(value,db);
+ assert.deepEqual(calls[0][2].p_answers.source,source);assert.deepEqual(saved.application.answers.source,source);
+ const read=database(row({answers:value.answers}));
+ assert.deepEqual((await getMembershipApplication(id,read.db)).answers.source,source);
+ const legacy=database(row());assert.equal((await getMembershipApplication(id,legacy.db)).answers.source,undefined);
+});

@@ -869,3 +869,17 @@ test('a verified renewal stores the same international mobile format used by its
   assert.equal(resumes[0].answers.mobile, '+44123456780');
   assert.equal(context.calls.save[0][0].answers.mobile, '+44123456780');
 });
+
+test('source metadata survives server save for new and renewal applications but stays out of public receipts',async()=>{
+ const source={method:'tagged_link',source:'renewal_reminder',medium:'email',campaign:'membership_renewal',content:'before15'};
+ for(const kind of ['new','renewal']){
+  const context=harness();const auth=await bootstrap(context);
+  const response=await handleMembershipApplications(post(auth,submission({answers:answers({kind,source})})),context.deps);
+  const body=await json(response,201);
+  assert.deepEqual(context.calls.save[0][0].answers.source,source);
+  assert.equal(body.application.source,undefined);assert.equal(body.application.answers,undefined);
+ }
+ const context=harness();const auth=await bootstrap(context);
+ const response=await handleMembershipApplications(post(auth,submission({answers:answers({source:{...source,source:'private@example.com'}})})),context.deps);
+ assert.equal(response.status,400);assert.equal(context.calls.save.length,0);
+});

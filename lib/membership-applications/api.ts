@@ -1,3 +1,4 @@
+import {membershipSourceSchema} from '../membership-source.ts';
 import {MEMBERSHIP_COMMUNICATIONS_NOTICE_VERSION,MEMBERSHIP_COMMUNICATIONS_NOTICE_VERSIONS} from '../membership-communications.ts';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
@@ -39,6 +40,7 @@ const headers = {
 const uuid = z.string().uuid();
 const token = z.string().regex(/^[a-f0-9]{64}$/);
 const answersSchema = z.object({
+  source: membershipSourceSchema.optional(),
   kind: z.enum(['new', 'renewal']), firstName: z.string().max(80), lastName: z.string().max(80),
   dob: z.string().max(10), mobile: z.string().max(25), email: z.string().max(254),
   education: z.enum(['', 'yes', 'no']), studentDeclaration: z.boolean(), terms: z.boolean(), accuracy: z.boolean(),

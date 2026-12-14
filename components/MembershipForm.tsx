@@ -1,4 +1,5 @@
 'use client';
+import {captureMembershipSource,type MembershipSource} from '@/lib/membership-source';
 import {formatUKLongDate} from '@/lib/uk-date-time';
 import Link from 'next/link';
 import {acknowledgeMembershipSubmission} from '@/lib/membership-communications';
@@ -42,6 +43,8 @@ const terms=[
  ['Communication and Notifications.','By submitting, you agree to receive ICSH membership communications by email, SMS and WhatsApp, including membership confirmations and the members-only group invitation once your membership is active (after verified payment where a fee applies). Promotional marketing preferences are handled separately.'],
 ];
 export default function MembershipForm({today:initialToday,renewal=false,newMember=false,paymentsEnabled=false}:{today:string;renewal?:boolean;newMember?:boolean;paymentsEnabled?:boolean}) {
+ const source=useRef<MembershipSource|null>(null);
+ useEffect(()=>{source.current??=captureMembershipSource(window.location.href,document.referrer);},[]);
  const [today,setToday]=useState(initialToday);
  const [values,setValues]=useState<MembershipAnswers>({...EMPTY_ANSWERS,kind:renewal?'renewal':newMember?'new':''});
  const [step,setStep]=useState(1);const [errors,setErrors]=useState<FieldErrors>({});
@@ -110,7 +113,7 @@ export default function MembershipForm({today:initialToday,renewal=false,newMemb
   if(submissionLock.current)return;
   const on=londonDate();setToday(on);
   // The final Submit action acknowledges the adjacent terms, privacy and accuracy notice.
-  const submittedValues=acknowledgeMembershipSubmission(values,on);const next=validateApplication(submittedValues,on);
+  const submittedValues=acknowledgeMembershipSubmission({...values,source:source.current??(source.current=captureMembershipSource(window.location.href,document.referrer))},on);const next=validateApplication(submittedValues,on);
   const first=Object.entries(next).find(([,message])=>Boolean(message));
   if(first){setStep(screenForError(first[0] as keyof MembershipAnswers));showErrors(next);return;}
   submissionLock.current=true;setSubmitting(true);setSubmissionError('');setPaymentRedirectError('');setErrors({});

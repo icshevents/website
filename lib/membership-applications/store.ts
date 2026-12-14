@@ -1,3 +1,4 @@
+import {membershipSourceSchema} from '../membership-source.ts';
 import {MEMBERSHIP_COMMUNICATIONS_NOTICE_VERSIONS} from '../membership-communications.ts';
 // Server-side only. The default client uses the existing protected Supabase secret.
 // Public routes must return a receipt projection, never a complete stored record.
@@ -23,6 +24,7 @@ const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const recordId = z.string().regex(/^[0-9]{1,40}$/);
 const timestamp = z.string().datetime({ offset: true });
 const answers = z.object({
+  source: membershipSourceSchema.optional(),
   kind: z.enum(['new', 'renewal']), firstName: z.string().min(1).max(80), lastName: z.string().min(1).max(80),
   dob: z.string().min(1).max(10), mobile: z.string().min(1).max(25),
   email: z.string().max(254).regex(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/),
