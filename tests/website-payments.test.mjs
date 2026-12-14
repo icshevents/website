@@ -19,3 +19,40 @@ test('verified shared payments require exact amount, account, source and capture
  paid.payment_intent.latest_charge.amount_refunded=1234;assert.equal(client.outcome(paid,source).status,'refunded');
 });
 test('closed sources and cross-mode sources cannot create checkout',async()=>{const c=new WebsiteStripeClient(config,async()=>{throw new Error('Unexpected provider request');});for(const change of [{eligible:false},{mode:'test'},{amount:1}])await assert.rejects(()=>c.create({...source,...change}));assert.equal(websitePaymentConfiguration({}),null);});
+
+import {eventExpiry,eventProofs,paymentCookieName} from '../lib/payments/core.ts';
+test('event checkout retries keep the original short expiry and Stripe idempotency key',async()=>{
+ const created='2026-12-14T17:00:00.300Z',requests=[];
+ const client=new WebsiteStripeClient(config,async(url,options)=>{
+  if(url.endsWith('/account'))return Response.json({id:config.account,charges_enabled:true});
+  requests.push([options.body.get('expires_at'),options.headers['Idempotency-Key']]);
+  return Response.json(session({metadata:{...session().metadata,source_kind:'event'}}));
+ });
+ const event={...source,kind:'event'};
+ await client.create(event,created);
+ await client.create(event,created);
+ assert.deepEqual(requests[0],requests[1]);
+ assert.equal(Number(requests[0][0]),Math.ceil(Date.parse(created)/1000)+1810);
+ assert.ok(requests[0][1].endsWith('event-'+source.id));
+ assert.throws(()=>eventExpiry(''));
+ await assert.rejects(client.create(event));
+ assert.equal(requests.length,2);
+});
+test('event resume only accepts signed matching booking cookies, including legacy returns',()=>{
+ const id=source.id,secret='fixture-secret',token='c'.repeat(64);
+ const value=paymentCookie('event',id,token,secret);
+ const key=paymentCookieName+'-'+id;
+ for(const name of [paymentCookieName,key])assert.equal(eventProofs(name+'='+value,secret)[0].id,id);
+ for(const header of [key+'='+value+'x',key+'1='+value,key+'='+paymentCookie('donation',id,token,secret),key+'='+paymentCookie('event',id,token,secret,Date.now()-90000000)])
+  assert.deepEqual(eventProofs(header,secret),[]);
+ assert.deepEqual(eventProofs(key+'='+value,'wrong'),[]);
+});
+import {resumableEvent} from '../lib/payments/core.ts';
+test('resume stays within one form, one booking and one unpaid session',()=>{
+ const event={...source,kind:'event',formId:'winter'};
+ const payment={source_kind:'event',source_id:event.id,mode:'live',amount:event.amount,status:'pending',session_id:'cs_fixture',paid_at:null};
+ assert.ok(resumableEvent(event,'winter',payment));
+ assert.equal(resumableEvent(event,'other-form',payment),false);
+ for(const change of [{paid_at:'today'},{status:'paid'},{status:'expired'},{status:'failed'},{mode:'test'},{source_id:'other'},{session_id:null},{amount:1}])
+  assert.equal(resumableEvent(event,'winter',{...payment,...change}),false);
+});

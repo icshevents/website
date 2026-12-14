@@ -93,9 +93,10 @@ test('ICSH10 uses Winter Lunch group rates and an exclusive 23:59 UK cutoff',asy
  const client=new WebsiteStripeClient(config,async(url,options)=>{
   if(url.endsWith('/account'))return Response.json({id:config.account,charges_enabled:true});
   assert.equal(options.body.get('line_items[0][price_data][unit_amount]'),'2497');
+  assert.equal(Number(options.body.get('expires_at')),Date.parse('2026-12-08T20:00:00Z')/1000+1810);
   return Response.json({id:'cs_test_winter_fixture',livemode:false,mode:'payment',currency:'gbp',amount_total:2497,client_reference_id:record.id,metadata:{purpose:'icsh_website_payment_v1',source_kind:'event',source_id:record.id,account_id:config.account}});
  });
- await client.create(source);
+ await client.create(source,'2026-12-08T20:00:00Z');
  const id=randomUUID();
  const content=paidTicketEmailContent({id,recipient:source.email,reference:record.reference,name:record.contact.name,title:record.eventTitle,venue:'Lahore, Eastcote',startsAt:record.eventStartsAt,endsAt:'2026-12-27T16:00:00Z',total:source.amount,discountPence:p.discountPence,discountCode:p.code,discountName:p.name,attendees:record.attendees});
  const inbox=[];
