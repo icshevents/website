@@ -1,10 +1,15 @@
+import {gateCode,passMail} from '../events-hub/pass.js';
 import 'server-only';
 import {after} from 'next/server';
 import {randomUUID} from 'node:crypto';
 import {createEventService} from '../event-forms/service.js';
-import {emailConfiguration,sendConfirmation,sendTransactionalContent,type Confirmation} from './core';
+import {emailConfiguration,confirmationContent,sendConfirmation as originalSend,sendTransactionalContent,type Confirmation} from './core';
 import {organiserAddress,organiserNoticeContent} from './organiser';
 import {eventWhen} from '../iftari/core';
+function sendConfirmation(value:Confirmation,env:NodeJS.ProcessEnv){
+ const code=value.test?'':value.iftari?gateCode(value.recipient,value.reference):value.kind==='membership_active'&&value.expiry_date?gateCode(value.recipient,'',value.expiry_date):'';
+ return code?sendTransactionalContent(value.id,value.recipient,passMail(confirmationContent(value),code),env):originalSend(value,env);
+}
 import type {BookingRow} from '../iftari/stripe';
 
 export async function processFormEmails(maximum=1) {
