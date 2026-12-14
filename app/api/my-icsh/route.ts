@@ -78,7 +78,7 @@ export async function POST(req:Request){
    if(r.error)throw Error();
    if(r.data!==true)return reply({error:'Incorrect or expired code. Use the latest code or request another.'},400);
    await drop();
-   jar.set(sessionName,secret,{...options,maxAge:604800});
+   jar.set(sessionName,secret,{...options,maxAge:30*24*60*60});
    jar.set(pendingName,'',{...options,maxAge:0});
    return reply({verified:true});
   }

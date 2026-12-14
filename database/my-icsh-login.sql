@@ -21,7 +21,7 @@ begin
   update public.icsh_member_logins set
    attempts=attempts+1,
    session_key=case when code_key=p_code then p_session end,
-   expires_at=case when code_key=p_code then now()+interval '7 days' else expires_at end,
+   expires_at=case when code_key=p_code then now()+interval '30 days' else expires_at end,
    code_key=case when code_key=p_code then null else code_key end
   where challenge=p_challenge and session_key is null and expires_at>now() and attempts<5
   returning session_key is not null into matched;

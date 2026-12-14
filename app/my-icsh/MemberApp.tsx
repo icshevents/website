@@ -61,7 +61,7 @@ export default function MemberApp({events}:{events:CalendarEvent[]|null}){
     <label>Membership email<input key="email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={254} placeholder="you@example.org"/></label>}
     <button className="mi-submit" disabled={busy}>{busy?'Please wait…':verify?'Sign in':'Email me a code'}</button>
    </form>
-   {verify?<><p>Use the latest code in this browser within 10 minutes. Never share it.</p><button disabled={busy} onClick={()=>void run('start',{email})}>Resend code</button> <button disabled={busy} onClick={()=>{setStage('email');setError('');setCode('');}}>Change email</button></>:<p>You’ll stay signed in for seven days. Sign out on shared devices.</p>}
+   {verify?<><p>Use the latest code in this browser within 10 minutes. Never share it.</p><button disabled={busy} onClick={()=>void run('start',{email})}>Resend code</button> <button disabled={busy} onClick={()=>{setStage('email');setError('');setCode('');}}>Change email</button></>:<p>You’ll stay signed in for 30 days. Sign out on shared devices.</p>}
    <hr/><a href="/membership#join">Join or renew</a> · <a href="/contact">Get help</a>
   </div>}
  </div>;
