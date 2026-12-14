@@ -1,3 +1,4 @@
+import {gateCode,passMail} from '../events-hub/pass.js';
 import 'server-only';
 import {after} from 'next/server';
 import {randomUUID} from 'node:crypto';
@@ -15,7 +16,7 @@ export async function processTicketEmails(maximum=1){
    const ready=await db.rpc('icsh_ticket_email_ready',{p_id:id,p_claim:claim});
    if(ready.error)throw new Error('TICKET_EMAIL_STATE_UNAVAILABLE');
    if(!ready.data)outcome={status:'failed',code:'TICKET_PAYMENT_STATE_CHANGED'};
-   else {const v=paidTicketEmailSchema.parse(ready.data);outcome=await sendTransactionalContent(v.id,v.recipient,paidTicketEmailContent(v),process.env);}
+   else {const v=paidTicketEmailSchema.parse(ready.data);outcome=await sendTransactionalContent(v.id,v.recipient,passMail(paidTicketEmailContent(v),gateCode(v.recipient,v.reference)),process.env);}
   }catch{outcome={status:'review_required',code:'TICKET_EMAIL_INPUT_OR_CONFIG'};}
   const result=await db.rpc('icsh_ticket_email_finish',{p_id:id,p_claim:claim,p_status:outcome.status,p_provider_id:outcome.providerId||null,p_error:outcome.code||null});
   if(result.error||result.data!==true)throw new Error('TICKET_EMAIL_RESULT_UNAVAILABLE');processed++;

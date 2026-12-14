@@ -1,3 +1,4 @@
+import {gateCode} from '../events-hub/pass.js';
 import {capacityMessage} from '../events-hub/capacity';
 import {bookingAccess} from '../events-hub/booking-access';
 import 'server-only';
@@ -52,7 +53,7 @@ export async function iftariBooking(id: string, capability?: string): Promise<Bo
   return b;
 }
 export function publicBooking(b: BookingRow) {
-  return { id: b.id, reference: b.reference, attendees:b.contact.attendees||[], event: b.event_snapshot, quantities: b.quantities, quote: b.quote,
+  return { gateCode:b.mode==='live'&&b.status==='paid'&&!b.needs_review?gateCode(b.contact.email,b.reference):'', id: b.id, reference: b.reference, attendees:b.contact.attendees||[], event: b.event_snapshot, quantities: b.quantities, quote: b.quote,
     status: b.status, confirmed: b.status === 'paid' && !b.needs_review,
     paidAt: b.paid_at, refundedAmount: b.refunded_amount, mode: b.mode };
 }

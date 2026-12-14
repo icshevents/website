@@ -13,6 +13,7 @@ import { signedPublicSession,constantEqual } from '@/lib/event-forms/security.js
 import { eventsSignIn,endPortalSession,portalSession,limitPortal,portalToken } from '@/lib/events-hub/session';
 import { bookedGuests } from '@/lib/events-hub/booking-counts';
 import type { HubEvent } from '@/lib/events-hub/core';
+import {gateMatch} from '@/lib/events-hub/pass.js';
 import { hubRpc,allEntries,HubError,type EventDetail } from '@/lib/events-hub/server';
 import { saveSchema,taskSchema,planningSchema,entryReviewSchema,entriesCsv,customFormSchema } from '@/lib/events-hub/core';
 export const dynamic='force-dynamic';
@@ -28,7 +29,7 @@ async function handle(req:Request,ctx:{params:Promise<{path?:string[]}>}){
   if(req.method==='GET'&&path==='session')return json({session:await portalSession('events'),csrf:csrf.csrf});
   if(req.method!=='GET'){
    if(req.headers.get('origin')!==new URL(req.url).origin||old!==csrf.cookie||!constantEqual(req.headers.get('x-csrf-token')||'',csrf.csrf))throw new HubError('Your session changed. Reload the page.',403);
-   await limitPortal(req.headers,path==='login'?'events-login':path==='password'?'password':'events-write',path==='login'||path==='password'?10:150);
+   if(path!=='attendance')await limitPortal(req.headers,path==='login'?'events-login':path==='password'?'password':'events-write',path==='login'||path==='password'?10:150);
   }
   if(path==='login'&&req.method==='POST'){
    const b=z.object({password:z.string().min(1).max(128)}).strict().parse(JSON.parse(await boundedBody(req,4000)));
@@ -65,6 +66,10 @@ async function handle(req:Request,ctx:{params:Promise<{path?:string[]}>}){
   if(path.startsWith('task/'))return await taskFileRequest(req,path);
   const url=new URL(req.url);
   if(req.method==='GET'){
+   if(path==='attendance'){
+    const rows=await hubRpc('icsh_gate',{p_event:z.uuid().parse(url.searchParams.get('event'))}) as {email:string}[];
+    return json({rows:rows.map(({email,...row})=>row)});
+   }
    if(path==='discounts'){const q=new URL(req.url).searchParams;const eventId=z.uuid().parse(q.get('eventId')),formId=z.uuid().parse(q.get('formId'));return json(await hubRpc('icsh_discount_hub_list',{p_event:eventId,p_form:formId}));}
    if(path==='forms')return json(await hubRpc('icsh_hub_forms',{p_event:z.uuid().parse(new URL(req.url).searchParams.get('id'))}));
    if(path==='dashboard'){
@@ -115,6 +120,16 @@ async function handle(req:Request,ctx:{params:Promise<{path?:string[]}>}){
   }
   if(!req.headers.get('content-type')?.startsWith('application/json'))throw new HubError('Invalid request.',415);
   const body=JSON.parse(await boundedBody(req,32000));
+  if(path==='attendance'){
+   await limitPortal(req.headers,'events-attendance',1000);
+   const input=z.object({event:z.uuid(),scan:z.string().min(1).max(100).optional(),admit:z.object({
+    id:z.uuid(),expected:z.number().int().min(0),count:z.number().int().positive().max(10000)
+   }).strict().optional()}).strict().parse(body);
+   if(input.admit&&input.scan)throw new HubError('Scan and confirm separately.');
+   const a=input.admit;
+   const rows=await hubRpc('icsh_gate',{p_event:input.event,...(a?{p_booking:a.id,p_expected:a.expected,p_arriving:a.count}:{})}) as {email:string;reference:string;id:string}[];
+   return json({rows:rows.map(({email,...row})=>({...row,matched:!!input.scan&&gateMatch(input.scan,email,row.reference)}))});
+  }
   if(path==='discount/save'){
    const schema=z.object({
     eventId:z.uuid(),formId:z.uuid(),

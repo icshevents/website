@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { gbp, eventWhen, type Settings, type Quote, type Attendee } from '@/lib/iftari/core';
 import styles from '../iftari.module.css';
-export type ReceiptBooking = { id: string; reference: string; attendees?:Attendee[]; event: Settings; quote: Quote; status: string; confirmed: boolean; paidAt: string | null; refundedAmount: number; mode: string };
+export type ReceiptBooking = { gateCode?:string; id: string; reference: string; attendees?:Attendee[]; event: Settings; quote: Quote; status: string; confirmed: boolean; paidAt: string | null; refundedAmount: number; mode: string };
 export default function Receipt({ id, initial }: { id: string; initial: ReceiptBooking | null }) {
   const [booking, setBooking] = useState(initial), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   async function refresh() {
@@ -34,6 +34,7 @@ export default function Receipt({ id, initial }: { id: string; initial: ReceiptB
     <span className="tag">ICSH Ramadan Iftari 2027</span><h1>{booking?.confirmed ? 'Your places are confirmed.' : booking?.status === 'paid' ? 'Payment received. Please contact ICSH.' : booking && ['refunded', 'partially_refunded', 'disputed'].includes(booking.status) ? 'Your payment has been updated.' : 'Your booking is awaiting payment confirmation.'}</h1>
     {booking ? <>
       {booking.mode === 'test' && <div className="notice"><strong>Test booking — no live event places are confirmed.</strong></div>}
+      {booking.gateCode&&<div>Show at event entry<br/><img width="208" alt="Event entry QR" src={'/api/event-pass?code='+encodeURIComponent(booking.gateCode)}/></div>}
       <p>Booking reference<br/><strong className={styles.reference}>{booking.reference}</strong></p>
       <h2>{booking.event.title}</h2><p>{booking.event.venue}<br/>{eventWhen(booking.event)}</p>
       <dl>{booking.quote.lines.map(line => <div key={line.key}><dt>{line.key === 'donation' ? line.label : `${line.quantity} × ${line.label} at ${gbp(line.unitAmount)}`}</dt><dd>{gbp(line.amount)}</dd></div>)}</dl>
