@@ -3,8 +3,8 @@ import {createElement,useRef,useState} from 'react';
 import icons from './icons.json';
 import type {Card} from './MemberApp';
 
-export type CalendarEvent={id:string;slug:string;title:string;date:string;end:string;venue:string;image:string};
-export type Ticket={event:string;places:number;reference:string};
+export type CalendarEvent={id:string;slug:string;title:string;date:string;end:string;venue:string;address?:string;image:string};
+export type Ticket={event:string;places:number;bookedAt:string|null};
 type SymbolName=keyof typeof icons;
 function Icon({name}:{name:SymbolName}){
  return <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -25,7 +25,7 @@ function EventTile({event:e}:{event:CalendarEvent}){
    <div><Icon name="MapPin"/>{e.venue}</div>
   </div></a>;
 }
-export default function Dashboard({member:m,events,busy,refresh,logout}:{member:Card;events:CalendarEvent[]|null;busy:boolean;refresh:()=>void;logout:()=>void}){
+export default function Dashboard({member:m,events,busy,refresh,logout,install}:{install?:React.ReactNode;member:Card;events:CalendarEvent[]|null;busy:boolean;refresh:()=>void;logout:()=>void}){
  const [page,setPage]=useState<string>('Home');
  const dialog=useRef<HTMLDialogElement>(null);
  const names=m.name.trim().split(/\s+/);
@@ -40,6 +40,7 @@ export default function Dashboard({member:m,events,busy,refresh,logout}:{member:
    <div className="md-row"><button aria-label="Notifications" onClick={()=>go('Notifications')}><Icon name="Bell"/></button><button className="md-avatar" aria-label="My profile" onClick={()=>go('More')}>{initials}</button></div>
   </div></div>
   <div className="md-wrap md-body">
+   {(home||page==="More")&&<div className="mi-place">{install}</div>}
    <h1>{home?'Welcome back, '+names[0]:page}</h1>
    {(home||page==='Membership')&&<>
     <div className="md-card">
@@ -66,10 +67,23 @@ export default function Dashboard({member:m,events,busy,refresh,logout}:{member:
     {!events?.length&&<p>{events?'No upcoming events are listed.':'The event list is temporarily unavailable.'}</p>}
     {(!home||!events?.length)&&<a className="md-link" href="/events">Explore events and services</a>}
    </>}
-   {page==='My tickets'&&<div className="md-panel">
-    {!events||!m.tickets?<p>Tickets are temporarily unavailable. Please use your booking confirmation.</p>:!tickets?.length?<p>No confirmed upcoming tickets were found for this membership email.</p>:tickets.map(t=><div key={t.event+t.reference}><h2>{events.find(e=>e.id===t.event)?.title}</h2><p>{t.reference} · {t.places} {t.places===1?'guest':'guests'}</p></div>)}
-    {!!tickets?.length&&m.qr&&<button onClick={showCode}><Icon name="QrCode"/>Show entry QR</button>}
-    <p>Booked with another email? Use the confirmation for that booking.</p><button onClick={()=>go('Events')}>Browse events</button></div>}
+   {page==='My tickets'&&<div className="md-tickets">
+    {!events||!m.tickets?<p>Tickets are temporarily unavailable. Please use your booking confirmation.</p>:!tickets?.length?<p>No confirmed upcoming tickets were found for this membership email.</p>:events.map(e=>
+     tickets.filter(t=>t.event===e.id).map((ticket,index)=><article className="md-panel md-ticket" key={e.id+':'+index}>
+      <h2>{e.title}</h2>
+      <dl>
+       <div><dt><Icon name="CalendarDays"/>Date</dt><dd>{date(e.date,{dateStyle:'full'})}</dd></div>
+       <div><dt><Icon name="Clock"/>Time</dt><dd>{time(e.date)} – {time(e.end)}</dd></div>
+       <div><dt><Icon name="UserRound"/>Guests</dt><dd>{ticket.places}</dd></div>
+       <div><dt><Icon name="MapPin"/>Address</dt><dd>{e.venue}{e.address&&e.address!==e.venue&&<><br/>{e.address}</>}</dd></div>
+      </dl>
+      <div className="md-booked">Booked on {ticket.bookedAt?date(ticket.bookedAt,{dateStyle:'long'}):'– see booking confirmation'}</div>
+     </article>))}
+    <div className="md-panel">
+     {!!tickets?.length&&m.qr&&<button onClick={showCode}><Icon name="QrCode"/>Show entry QR</button>}
+     <p>Booked with another email? Use the confirmation for that booking.</p><button onClick={()=>go('Events')}>Browse events</button>
+    </div>
+   </div>}
    {page==='Benefits'&&<div className="md-panel"><h2>Member prices</h2><p>Use your registered email when booking eligible events to access member rates.</p><button onClick={()=>go('Events')}>Browse events</button><a href="/affiliate-programme">Member referral programme</a></div>}
    {page==='Notifications'&&<div className="md-panel"><p>{m.status==='Active'?'Your membership is active.':'Check your membership status before booking.'}</p><button onClick={()=>go('Membership')}>View membership</button>{!!tickets?.length&&<button onClick={()=>go('My tickets')}>Upcoming bookings ({tickets.length})</button>}</div>}
    {page==='More'&&<div className="md-panel"><h2>{m.name}</h2><button onClick={()=>go('Membership')}><Icon name="UserRound"/>My membership</button><button onClick={()=>go('My tickets')}><Icon name="Ticket"/>My tickets</button><a href="/contact">Contact ICSH</a><a href="/donate">Donate</a><a href="/">ICSH website</a><button disabled={busy} onClick={logout}>Sign out</button></div>}
