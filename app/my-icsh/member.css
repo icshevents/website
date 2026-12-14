@@ -1,0 +1,26 @@
+.myicsh{max-width:560px;padding:36px 18px 68px;margin:auto;font:16px/1.5 Arial,sans-serif;color:#233e37;overflow-wrap:anywhere}
+.myicsh h1,.myicsh h2{margin:0;font-size:clamp(24px,5vw,32px);line-height:1.2}
+.myicsh h1{font-size:38px}
+.mi-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mi-panel,.mi-card,.myicsh dialog{border:1px solid #dae4de;background:white;border-radius:22px;padding:clamp(20px,5vw,32px);margin:20px 0;text-align:center;box-shadow:0 7px 25px #26473f0a}
+.mi-card{text-align:left;background:linear-gradient(125deg,#213e37,#47615d);border:0;border-bottom:4px solid #be9a59}
+.mi-card,.mi-card h2{color:white}
+.mi-card strong{background:#ffffff1f;border-radius:24px;padding:5px 14px}
+.mi-card h2{margin-top:12px}
+.mi-card dl{display:flex;gap:26px;flex-wrap:wrap;margin:24px 0 0}
+.mi-card dt{font-size:14px;color:#fff3d9}
+.mi-card dd{font-weight:bold;margin:0}
+.myicsh img{margin:auto;display:block;max-width:100%}
+.mi-card img{margin:0}
+.mi-icon{margin-bottom:16px}
+.myicsh label{display:block;text-align:left;font-weight:bold}
+.myicsh input{display:block;width:100%;padding:14px;border:1px solid #80968e;border-radius:10px;font:inherit;font-weight:normal;margin:7px 0 14px}
+.myicsh button,.mi-actions a{border:0;background:#eef3f0;color:#22473b;cursor:pointer;padding:12px;border-radius:12px;font:600 16px Arial;text-align:center}
+.myicsh button:disabled{opacity:.6}
+.myicsh .mi-submit{background:#34594e;color:white;width:100%;padding:16px}
+.myicsh .mi-qr{padding:0;background:white;width:208px}
+.mi-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.myicsh dialog{margin:auto;width:min(96vw,420px);padding:12px}
+.myicsh dialog::backdrop{background:#09231de0}
+.myicsh [role=alert]{color:#942f1f}
+.myicsh hr{border:0;border-top:1px solid #e1e6df;margin:22px 0}
