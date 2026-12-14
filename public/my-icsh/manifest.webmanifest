@@ -1,0 +1,17 @@
+{
+  "id": "/my-icsh",
+  "name": "My ICSH",
+  "short_name": "My ICSH",
+  "description": "Your Islamic & Cultural Society of Harrow membership card, event tickets and check-in QR code.",
+  "lang": "en-GB",
+  "start_url": "/my-icsh",
+  "scope": "/my-icsh",
+  "display": "standalone",
+  "background_color": "#f9f7f1",
+  "theme_color": "#365550",
+  "icons": [
+    {"src": "/my-icsh/192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/my-icsh/512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/my-icsh/maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

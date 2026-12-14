@@ -1,4 +1,5 @@
 'use client';
+import {useInstall} from './useInstall';
 import Dashboard,{type CalendarEvent,type Ticket} from './Dashboard';
 import {useCallback,useEffect,useRef,useState} from 'react';
 
@@ -10,6 +11,7 @@ async function post(action:string,fields:Record<string,string>={}){
  return data;
 }
 export default function MemberApp({events}:{events:CalendarEvent[]|null}){
+ const install=useInstall();
  const [member,setMember]=useState<Card|null>(null),[stage,setStage]=useState<'load'|'email'|'code'|'retry'>('load');
  const [email,setEmail]=useState(''),[code,setCode]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
 
@@ -46,12 +48,12 @@ export default function MemberApp({events}:{events:CalendarEvent[]|null}){
   document.addEventListener('visibilitychange',check);
   return()=>{clearInterval(id);document.removeEventListener('visibilitychange',check);};
  },[member,run]);
- if(member)return <Dashboard member={member} events={events} busy={busy} refresh={()=>void run('card')} logout={()=>void run('logout')}/>;
+ if(member)return <Dashboard install={install} member={member} events={events} busy={busy} refresh={()=>void run('card')} logout={()=>void run('logout')}/>;
  const verify=stage==='code';
  return <div className="myicsh">
-  <div className="mi-head"><h1>My ICSH</h1>{(member||stage==='retry')&&<button disabled={busy} onClick={()=>void run('logout')}>Sign out</button>}</div>
+  <div className="mi-head"><h1>My ICSH</h1>{stage==='email'&&install}{(member||stage==='retry')&&<button disabled={busy} onClick={()=>void run('logout')}>Sign out</button>}</div>
   {error&&<p role="alert">{error}</p>}
-  {stage==='load'?<p role="status">Checking your session…</p>:stage==='retry'?<button disabled={busy} onClick={()=>void run('card')}>Retry membership check</button>:
+  {stage==='load'?<p role="status"><img src="/my-icsh/180.png" alt="" width="76" height="76"/><br/>Checking your session…</p>:stage==='retry'?<button disabled={busy} onClick={()=>void run('card')}>Retry membership check</button>:
   <div className="mi-panel">
    <div className="mi-icon"><img src="/assets/icsh-logo.webp" width="76" height="76" alt=""/></div>
    <h2>{verify?'Check your email':'Member sign-in'}</h2>

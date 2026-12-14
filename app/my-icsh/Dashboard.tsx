@@ -25,7 +25,7 @@ function EventTile({event:e}:{event:CalendarEvent}){
    <div><Icon name="MapPin"/>{e.venue}</div>
   </div></a>;
 }
-export default function Dashboard({member:m,events,busy,refresh,logout}:{member:Card;events:CalendarEvent[]|null;busy:boolean;refresh:()=>void;logout:()=>void}){
+export default function Dashboard({member:m,events,busy,refresh,logout,install}:{install?:React.ReactNode;member:Card;events:CalendarEvent[]|null;busy:boolean;refresh:()=>void;logout:()=>void}){
  const [page,setPage]=useState<string>('Home');
  const dialog=useRef<HTMLDialogElement>(null);
  const names=m.name.trim().split(/\s+/);
@@ -40,6 +40,7 @@ export default function Dashboard({member:m,events,busy,refresh,logout}:{member:
    <div className="md-row"><button aria-label="Notifications" onClick={()=>go('Notifications')}><Icon name="Bell"/></button><button className="md-avatar" aria-label="My profile" onClick={()=>go('More')}>{initials}</button></div>
   </div></div>
   <div className="md-wrap md-body">
+   {(home||page==="More")&&<div className="mi-place">{install}</div>}
    <h1>{home?'Welcome back, '+names[0]:page}</h1>
    {(home||page==='Membership')&&<>
     <div className="md-card">
