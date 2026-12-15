@@ -69,6 +69,8 @@ body:has(.md-app)>:is(.site-header,footer){display:none}
 @media(max-width:360px){.md-brand small{display:none}.md-qr img{width:62px}.md-label{font-size:11px}.md-data{flex-direction:column;gap:5px}}
 .md-tickets{display:grid;gap:26px;max-width:720px}
 .md-app .md-ticket{padding:clamp(16px,4vw,26px);border-top:4px solid #47615d;min-width:0}
+.md-tickets > .md-ticket:nth-of-type(odd){background:#edf6f1;border-color:#c5dcd1;border-top-color:#47615d}
+.md-tickets > .md-ticket:nth-of-type(even){background:#fff5e2;border-color:#ead8b6;border-top-color:#ae8848}
 .md-ticket dl{display:grid;gap:14px;margin:20px 0;font-size:16px;line-height:1.45}
 .md-ticket dl>div{display:grid;grid-template-columns:104px minmax(0,1fr);gap:8px}
 .md-ticket dt{display:flex;align-items:flex-start;gap:7px;color:#47615d;font-weight:600}
