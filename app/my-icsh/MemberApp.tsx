@@ -48,6 +48,13 @@ export default function MemberApp({events}:{events:CalendarEvent[]|null}){
   document.addEventListener('visibilitychange',check);
   return()=>{clearInterval(id);document.removeEventListener('visibilitychange',check);};
  },[member,run]);
+ useEffect(()=>{
+  if(stage!=='code')return;
+  if(!history.state?.icshVerify)history.pushState({icshVerify:true},'',location.href);
+  const back=()=>{setCode('');setStage('email');setError('')};
+  window.addEventListener('popstate',back);
+  return ()=>window.removeEventListener('popstate',back);
+ },[stage]);
  if(member)return <Dashboard install={install} member={member} events={events} busy={busy} refresh={()=>void run('card')} logout={()=>void run('logout')}/>;
  const verify=stage==='code';
  return <div className="myicsh">
@@ -64,7 +71,7 @@ export default function MemberApp({events}:{events:CalendarEvent[]|null}){
     <button className="mi-submit" disabled={busy}>{busy?'Please wait…':verify?'Sign in':'Email me a code'}</button>
    </form>
    {verify?<><p>Use the latest code in this browser within 10 minutes. Never share it.</p><button disabled={busy} onClick={()=>void run('start',{email})}>Resend code</button> <button disabled={busy} onClick={()=>{setStage('email');setError('');setCode('');}}>Change email</button></>:<p>You’ll stay signed in for 30 days. Sign out on shared devices.</p>}
-   <hr/><a href="/membership#join">Join or renew</a> · <a href="/contact">Get help</a>
+   <hr/><a target="_blank" rel="noopener noreferrer" href="/membership#join">Join or renew</a> · <a target="_blank" rel="noopener noreferrer" href="/contact">Get help</a>
   </div>}
  </div>;
 }
