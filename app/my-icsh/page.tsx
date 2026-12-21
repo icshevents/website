@@ -12,6 +12,6 @@ const venueAddresses:Record<string,string>={
 export default async function Page(){
  const data=await publicEvents(undefined,true).catch(()=>null);
  const events=data?.filter(e=>!['completed','cancelled'].includes(e.status)&&Date.parse(e.content.endsAt)>Date.now())
-  .map(({id,slug,content:c})=>({id,slug,title:c.title,date:c.startsAt,end:c.endsAt,venue:c.venue,address:c.address?.trim()||venueAddresses[c.venue]||'',image:c.image||''}))??null;
+  .map(({id,slug,content:c})=>({id,slug,title:c.title,description:c.description,date:c.startsAt,end:c.endsAt,venue:c.venue,address:c.address?.trim()||venueAddresses[c.venue]||'',image:c.image||''}))??null;
  return <MemberApp events={events}/>;
 }

@@ -78,3 +78,9 @@ body:has(.md-app)>:is(.site-header,footer){display:none}
 .md-ticket dd{margin:0;overflow-wrap:anywhere}
 .md-ticket .md-booked{border-top:1px solid #dae4de;padding-top:14px;color:#47615d;font-size:15px}
 @media(max-width:360px){.md-ticket dl>div{grid-template-columns:1fr;gap:3px}}
+.md-app button.md-event{text-align:left;width:100%;min-width:0}
+.md-app button.md-back{margin:12px 0 0;padding:8px 0;min-height:44px}
+.md-app .md-back+h1{margin-top:4px}
+.md-app a[target="_blank"]::after,.myicsh a[target="_blank"]::after{content:" ↗";font-size:.8em}
+.md-app .md-actions a[target="_blank"]::after{position:absolute;right:6px;top:5px}
+.md-app .md-actions a{position:relative}
