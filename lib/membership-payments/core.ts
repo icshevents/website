@@ -59,7 +59,7 @@ export class StripeMembershipClient{
  private config:PaymentConfig;private transport:typeof fetch;
  constructor(config:PaymentConfig,transport:typeof fetch=fetch){this.config=config;this.transport=transport;}
  async request(path:string,params?:URLSearchParams,idempotency?:string):Promise<Record<string,any>>{
-  if(!/^\/(account|checkout\/sessions(?:\/cs_[A-Za-z0-9_]+)?|payment_intents\/pi_[A-Za-z0-9]+(?:\/cancel)?|charges\/(?:ch|py)_[A-Za-z0-9]+|disputes\/dp_[A-Za-z0-9]+)(\?[^#]*)?$/.test(path))throw new Error('Invalid Stripe operation');
+  if(!/^\/(account|checkout\/sessions(?:\/cs_[A-Za-z0-9_]+(?:\/expire)?)?|payment_intents\/pi_[A-Za-z0-9]+(?:\/cancel)?|charges\/(?:ch|py)_[A-Za-z0-9]+|disputes\/dp_[A-Za-z0-9]+)(\?[^#]*)?$/.test(path))throw new Error('Invalid Stripe operation');
   const response=await this.transport('https://api.stripe.com/v1'+path,{method:params?'POST':'GET',headers:{Authorization:`Bearer ${this.config.key}`,'Stripe-Version':'2026-09-30.endive',...(params?{'Content-Type':'application/x-www-form-urlencoded'}:{}),...(idempotency?{'Idempotency-Key':idempotency}:{})},body:params,cache:'no-store',signal:AbortSignal.timeout(18000)});
   if(!response.ok)throw Object.assign(new Error('Stripe payment service unavailable'),{code:`STRIPE_HTTP_${response.status}`});return await response.json();
  }
@@ -84,6 +84,15 @@ export class StripeMembershipClient{
   }
   const session=await this.request('/checkout/sessions',params,`icsh-membership-v1-${this.config.account}-${this.config.mode}-${a.id}${attempt?'-retry-'+attempt:''}`);
   this.validateSession(session,a);return session;
+ }
+ async expireIfDue(session:Record<string,any>,application:PaymentApplication,now=Date.now()){
+  this.validateSession(session,application);
+  if(session.status!=='open'||session.payment_status!=='unpaid'||!Number.isSafeInteger(session.created)
+    ||now<session.created*1000+15*60_000)return session;
+  const expired=await this.request('/checkout/sessions/'+session.id+'/expire',new URLSearchParams(),'icsh-expire-'+session.id);
+  this.validateSession(expired,application);
+  if(expired.id!==session.id||expired.status!=='expired'||expired.payment_status!=='unpaid')throw new Error('Expiry not confirmed');
+  return expired;
  }
  async retrieve(id:string){if(!/^cs_[A-Za-z0-9_]{10,250}$/.test(id))throw new Error('Invalid checkout');return this.request('/checkout/sessions/'+id+'?expand[]=payment_intent.latest_charge');}
  validateSession(session:Record<string,any>,a:PaymentApplication){

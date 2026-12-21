@@ -76,3 +76,24 @@ test('public payment receipts omit Stripe IDs, account IDs and internal applicat
  const publicValue=paymentReceipt({status:'paid',amount:2000,paid_at:'2026-10-23T12:00:00Z',refunded_amount:0,session_id:'private-session',payment_intent_id:'private-intent',account_id:'private-account'});
  assert.deepEqual(publicValue,{status:'paid',amount:2000,currency:'GBP',paidAt:'2026-10-23T12:00:00Z',refundedAmount:0});assert.equal(paymentReceipt(null),null);
 });
+
+test('membership checkout expires only at 15 minutes and never cancels a completed session',async()=>{
+ let calls=0;
+ const client=new StripeMembershipClient(config(),async(url,init)=>{
+  calls++;
+  assert.equal(init.method,'POST');
+  assert.equal(url,'https://api.stripe.com/v1/checkout/sessions/cs_live_fixture12345/expire');
+  return Response.json(session({status:'expired'}));
+ });
+ const open=session({created:100});
+ assert.equal((await client.expireIfDue(open,app,999999)).status,'open');
+ assert.equal((await client.expireIfDue(paid(),app,1000000)).status,'complete');
+ await assert.rejects(client.expireIfDue({...open,client_reference_id:'wrong'},app,1000000));
+ assert.equal(calls,0);
+ assert.equal((await client.expireIfDue(open,app,1000000)).status,'expired');
+ assert.equal(calls,1);
+});
+test('a racing Stripe completion cannot be mistaken for expiry',async()=>{
+ const client=new StripeMembershipClient(config(),async()=>Response.json(paid()));
+ await assert.rejects(client.expireIfDue(session({created:100}),app,1000000));
+});

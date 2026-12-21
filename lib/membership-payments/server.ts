@@ -6,7 +6,7 @@ import {createEventService} from '../event-forms/service.js';
 import {getMembershipApplication} from '../membership-applications/store';
 import {retryReceiptAllowed} from '../membership-applications/retry-server';
 import {savedOwnerTestRate} from '../membership-test-pricing';
-import {paymentConfiguration,paymentRequestOrigin,constantEqual,digest,paymentHeaders,paymentReceipt,paymentReturnCookie,returnCookie,StripeMembershipClient,verifyStripeEvent,type PaymentApplication,type PaymentRow,type PaymentConfig} from './core';
+import {readPaymentReturnCookie,paymentConfiguration,paymentRequestOrigin,constantEqual,digest,paymentHeaders,paymentReceipt,paymentReturnCookie,returnCookie,StripeMembershipClient,verifyStripeEvent,type PaymentApplication,type PaymentRow,type PaymentConfig} from './core';
 export {paymentConfiguration} from './core';
 const json=(body:unknown,status=200,extra={})=>Response.json(body,{status,headers:{...paymentHeaders,...extra}});
 async function boundedBody(request:Request,maximum:number){
@@ -61,7 +61,12 @@ export async function handleMembershipPayment(request:Request,id:string){
   if(!['GET','POST'].includes(request.method))return json({error:'Method not allowed.'},405);
   if(request.method==='POST'&&(request.headers.get('origin')!==new URL(request.url).origin||!request.headers.get('content-type')?.startsWith('application/json')))return json({error:'Open the payment step on the ICSH website.'},403);
   await limited(request,request.method==='POST'?'checkout':'status',request.method==='POST'?15:100);
-  const capability=request.headers.get('x-membership-receipt')||'';
+  let capability=request.headers.get('x-membership-receipt')||'';
+  if(!capability&&request.method==='POST'&&process.env.SUPABASE_SECRET_KEY){
+   const value=request.headers.get('cookie')?.split(/;\s*/).find(c=>c.startsWith(returnCookie+'='))?.slice(returnCookie.length+1);
+   const proof=readPaymentReturnCookie(value||'',process.env.SUPABASE_SECRET_KEY);
+   if(proof?.id===id)capability=proof.capability;
+  }
   const application=await authorisedPaymentApplication(id,capability);
   if(!application)return json({error:'Application not found. Use your saved application confirmation.'},404);
   const configured=paymentConfiguration();const config=configured?paymentRequestOrigin(configured,request.url):null;
@@ -85,6 +90,7 @@ export async function handleMembershipPayment(request:Request,id:string){
   let session;
   if(payment.session_id){
    session=await client.retrieve(payment.session_id);client.validateSession(session,application);
+   session=await client.expireIfDue(session,application);
    let terminal=session.status==='expired'&&session.payment_status!=='paid'?'expired':null;
    if(session.status==='complete'&&session.payment_status==='unpaid'&&payment.status==='failed'){
     const pi=session.payment_intent;
