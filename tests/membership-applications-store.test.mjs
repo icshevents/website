@@ -84,8 +84,13 @@ test('invalid or non-test data cannot reach the database', async () => {
 });
 
 test('free applications preserve payment-not-required without membership activation', async () => {
-  const { db } = database({ application: row({ category: 'student', fee_pence: 0, payment_status: 'not_required' }), created: true });
-  const saved = await saveMembershipApplication(input({ category: 'student', feePence: 0, paymentStatus: 'not_required' }), db);
+  const answers = {...input().answers, education:'yes', studentDeclaration:true, institutionName:'Example University'};
+  const { db, calls } = database({
+    application: row({ answers, category:'student', fee_pence:0, payment_status:'not_required' }), created:true,
+  });
+  const saved = await saveMembershipApplication(input({ answers, category:'student', feePence:0, paymentStatus:'not_required' }), db);
+  assert.equal(calls[0][2].p_answers.institutionName, 'Example University');
+  assert.equal(saved.application.answers.institutionName, 'Example University');
   assert.equal(saved.application.paymentStatus, 'not_required');
   assert.equal(saved.application.applicationStatus, 'received');
   assert.equal(saved.application.startDate, null);

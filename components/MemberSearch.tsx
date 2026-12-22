@@ -18,7 +18,7 @@ function readResult(value: unknown): MemberSearchResult | null {
     ? { status: 'found', membershipDate: v.membershipDate, membershipExpiry: v.membershipExpiry, daysUntilExpiry: v.daysUntilExpiry } : null;
 }
 
-export default function MemberSearch() {
+export default function MemberSearch({showInstructions = true}: {showInstructions?: boolean}) {
   const id = useId();
   const [email, setEmail] = useState('');
   const [result, setResult] = useState<MemberSearchResult | null>(null);
@@ -55,7 +55,7 @@ export default function MemberSearch() {
     }
   }
   return <div className={styles.lookup} onKeyDown={event => event.stopPropagation()}>
-    <p className={styles.intro}>Enter the email address you used to register for ICSH membership.</p>
+    {showInstructions && <p className={styles.intro}>Enter the email address you used to register for ICSH membership.</p>}
     <form onSubmit={search} aria-busy={pending}>
       <div className={styles.fields}>
         <label htmlFor={`${id}-email`}>Email address</label>
@@ -76,6 +76,6 @@ export default function MemberSearch() {
       {result?.status === 'not_found' ? <div className={styles.message}><strong>We cannot find a membership under this email address.</strong><p>Check that you entered the email address you used to register.</p><Link href="/contact">Contact ICSH for help</Link></div> : null}
       {result?.status === 'dates_unavailable' ? <div className={styles.message}><strong>We couldn’t confirm your membership dates.</strong><p>Please contact ICSH so we can check your record.</p><Link href="/contact">Contact ICSH</Link></div> : null}
     </div>
-    <p className={styles.privacy}>Search details are not saved in your browser. <Link href="/privacy#member-search">Privacy information</Link>.</p>
+    <p className={styles.privacy}><Link href="/privacy#member-search">Privacy information</Link>.</p>
   </div>;
 }

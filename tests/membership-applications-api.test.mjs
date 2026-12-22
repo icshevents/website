@@ -118,6 +118,25 @@ test('the server calculates normal Test Test fees and rejects client-supplied di
  const minor=harness();const a=await bootstrap(minor);assert.equal((await handleMembershipApplications(post(a,submission({answers:answers({firstName:'Test',lastName:'Test',dob:'01/01/2020'})})),minor.deps)).status,400);assert.equal(minor.calls.save.length,0);
 });
 
+test('the optional institution name is saved only for full-time students', async () => {
+  const cases = [
+    [{kind:'new', education:'yes', studentDeclaration:true, institutionName:' Example University '}, 'Example University'],
+    [{kind:'renewal', education:'yes', studentDeclaration:true, institutionName:'Example College'}, 'Example College'],
+    [{education:'yes', studentDeclaration:true}, undefined],
+    [{education:'yes', studentDeclaration:true, institutionName:'   '}, undefined],
+    [{institutionName:'Example University'}, undefined],
+  ];
+  for (const [changes, expected] of cases) {
+    const context = harness();
+    const auth = await bootstrap(context);
+    const body = await json(await handleMembershipApplications(post(auth, submission({answers:answers(changes)})), context.deps), 201);
+    const saved = context.calls.save[0][0].answers;
+    assert.equal(saved.institutionName, expected);
+    assert.equal(Object.hasOwn(saved, 'institutionName'), expected !== undefined);
+    assert.deepEqual(Object.keys(body.application).sort(), publicFields);
+  }
+});
+
 function adminPost(body = {}, headers = {}) {
   return new Request(`${adminEndpoint}/${id}/sync`, {
     method: 'POST', headers: requestHeaders({ origin, 'content-type': 'application/json' }, headers),

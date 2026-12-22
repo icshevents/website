@@ -6,6 +6,7 @@ import {MEMBERSHIP_COMMUNICATIONS_NOTICE_VERSIONS} from '../membership-communica
 import { z } from 'zod';
 import { createEventService } from '../event-forms/service.js';
 import { MEMBERSHIP_SYNC_STATUSES } from './model.ts';
+import { INSTITUTION_NAME_MAX_LENGTH } from '../membership-validation.ts';
 import type { MembershipApplication, MembershipBiginSyncOutcome, SaveMembershipApplicationInput } from './model.ts';
 
 export type MembershipStoreDatabase = Pick<ReturnType<typeof createEventService>, 'from' | 'rpc'>;
@@ -30,6 +31,7 @@ const answers = z.object({
   dob: z.string().min(1).max(10), mobile: z.string().min(1).max(25),
   email: z.string().max(254).regex(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/),
   education: z.enum(['', 'yes', 'no']), studentDeclaration: z.boolean(), terms: z.literal(true), accuracy: z.literal(true),
+  institutionName: z.string().max(INSTITUTION_NAME_MAX_LENGTH).optional(),
   mobileVerificationId:z.string().uuid().optional(),
   whatsappInvitation: z.boolean().optional(),
   referral:referralSnapshot.optional(),

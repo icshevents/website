@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { signedPublicSession } from '../event-forms/security.js';
 import { londonDate } from '../membership.ts';
 import { membershipMobileKey, publicMembershipEligibility, membershipEligibilityMessage, type MembershipIdentity, type MembershipEligibility } from '../membership-eligibility.ts';
-import { getQuote, registrationAgeError, validateApplication, type MembershipAnswers } from '../membership-validation.ts';
+import { getQuote, INSTITUTION_NAME_MAX_LENGTH, registrationAgeError, validateApplication, type MembershipAnswers } from '../membership-validation.ts';
 import type { MembershipApplication, MembershipBiginSyncOutcome, SaveMembershipApplicationInput } from './model.ts';
 import {testMembershipQuote,ownerTestEmail} from '../membership-test-pricing.ts';
 
@@ -46,6 +46,7 @@ const answersSchema = z.object({
   kind: z.enum(['new', 'renewal']), firstName: z.string().max(80), lastName: z.string().max(80),
   dob: z.string().max(10), mobile: z.string().max(25), email: z.string().max(254),
   education: z.enum(['', 'yes', 'no']), studentDeclaration: z.boolean(), terms: z.boolean(), accuracy: z.boolean(),
+  institutionName: z.string().max(INSTITUTION_NAME_MAX_LENGTH).optional(),
   mobileVerificationId:z.string().uuid().optional(),
   whatsappInvitation: z.boolean().optional(),
   communicationsNotice: z.enum(MEMBERSHIP_COMMUNICATIONS_NOTICE_VERSIONS).optional(),
@@ -186,6 +187,9 @@ export async function handleMembershipApplications(request: Request, deps: Membe
       firstName: parsed.data.answers.firstName.trim(), lastName: parsed.data.answers.lastName.trim(),
       email: parsed.data.answers.email.trim().toLowerCase(), mobile: parsed.data.answers.mobile.trim(), dob: parsed.data.answers.dob.trim(),
     };
+    const institutionName = answers.education === 'yes' ? answers.institutionName?.trim() : undefined;
+    if (institutionName) answers.institutionName = institutionName;
+    else delete answers.institutionName;
     const on = (deps.today ?? londonDate)();
     const fields = validateApplication(answers, on);
     if (Object.keys(fields).length) throw new ApiError(400, 'VALIDATION_FAILED', 'Please correct the highlighted answers.', fields);
