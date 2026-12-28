@@ -1,5 +1,6 @@
 export const surveySlug = 'member-survey-2027';
 export const surveyPath = '/' + surveySlug;
+export const surveyThankYouPath = surveyPath + '/thank-you';
 export const surveyEventId = 'e1896204-7e99-4e5d-af41-57576d368dc1';
 export const surveyFormId = '02d80105-83f5-427a-a1b7-7a44ffdfb520';
 export const surveyTitle = 'ICSH Member Survey 2027';
@@ -70,7 +71,7 @@ export const surveyQuestions: SurveyQuestion[] = [
   },
   {
     id: 'price', label: 'What would you usually be comfortable paying per person for a local activity without a meal?',
-    type: 'radio', options: ['Free events only', 'Up to £5', '£6–£10', '£11–£20', 'Over £20', 'It depends on the activity'],
+    type: 'radio', options: ['Up to £5', '£6–£10', '£11–£20', 'Over £20', 'It depends on the activity'],
   },
   {
     id: 'youth_activities', label: 'What would you like ICSH to offer young people?',

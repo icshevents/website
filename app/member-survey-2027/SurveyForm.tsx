@@ -1,26 +1,25 @@
 'use client';
 
 import Link from 'next/link';
+import {useRouter} from 'next/navigation';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {
-  isYouthSurveyAge, surveyQuestions, surveySlug, validateSurveyAnswers,
+  isYouthSurveyAge, surveyQuestions, surveySlug, surveyThankYouPath, validateSurveyAnswers,
   type SurveyAnswers, type SurveyQuestion,
 } from '@/lib/events-hub/member-survey';
 import styles from './survey.module.css';
 
 const endpoint = '/api/event-custom-forms/' + surveySlug;
-const confirmation = 'Thank you for helping shape ICSH’s 2027 events.';
 
 type SurveySession = {csrf: string; version: number; open: boolean};
 
 export default function SurveyForm() {
+  const router = useRouter();
   const [session, setSession] = useState<SurveySession>();
   const [answers, setAnswers] = useState<SurveyAnswers>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
   const [submissionId] = useState(() => crypto.randomUUID());
-  const confirmationRef = useRef<HTMLHeadingElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
@@ -38,10 +37,6 @@ export default function SurveyForm() {
       });
     return () => controller.abort();
   }, []);
-
-  useEffect(() => {
-    if (submitted) confirmationRef.current?.focus();
-  }, [submitted]);
 
   function choose(question: SurveyQuestion, option: string, checked: boolean) {
     setAnswers(previous => {
@@ -78,11 +73,10 @@ export default function SurveyForm() {
       });
       const data = await response.json();
       if (!response.ok) throw Error(data.error);
-      setSubmitted(true);
+      router.replace(surveyThankYouPath);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Please try submitting your survey again.');
       errorRef.current?.focus();
-    } finally {
       setBusy(false);
     }
   }
@@ -161,9 +155,6 @@ export default function SurveyForm() {
     );
   }
 
-  if (submitted) {
-    return <div className="panel"><h2 ref={confirmationRef} tabIndex={-1}>{confirmation}</h2></div>;
-  }
   if (!session) return <p role="status">{message || 'Opening the survey…'}</p>;
   if (!session.open) return <p className="notice">The survey is currently closed.</p>;
 

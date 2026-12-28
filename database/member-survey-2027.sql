@@ -192,7 +192,6 @@ values ('02d80105-83f5-427a-a1b7-7a44ffdfb520', 'member-survey-2027', 'ICSH Memb
       "type": "radio",
       "required": true,
       "options": [
-        "Free events only",
         "Up to £5",
         "£6–£10",
         "£11–£20",

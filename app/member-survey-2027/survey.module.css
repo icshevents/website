@@ -60,3 +60,22 @@
     grid-template-columns: 1fr;
   }
 }
+
+body:has(.confirmation) > :global(.skip),
+body:has(.confirmation) > header,
+body:has(.confirmation) > footer {
+  display: none;
+}
+
+.confirmation {
+  min-block-size: 100svh;
+  display: grid;
+  place-items: center;
+  padding: clamp(24px, 6vw, 72px);
+  text-align: center;
+}
+
+.confirmation h1 {
+  max-inline-size: 24ch;
+  margin: 0;
+}
