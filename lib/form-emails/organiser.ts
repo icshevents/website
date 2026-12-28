@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {surveyTitle} from '../events-hub/member-survey.ts';
 
 export const organiserAddress='events@icsh.org.uk';
 const money=z.number().int().min(0).max(12000000);
@@ -18,9 +19,17 @@ const escape=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const gbp=(n:number)=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(n/100);
 export function organiserNoticeContent(input:unknown){
   const v=organiserNoticeSchema.parse(input);
-  const heading=`${v.type==='rishta'?'Rishta registration':v.type==='membership'?'Membership':v.type==='donation'?'Donation':'Event '+(v.type==='event'?'booking':'registration')} ${v.stage==='confirmed'?'confirmed':'received'}`;
+  const survey=v.type==='custom'&&v.title===surveyTitle;
+  const heading=survey?'Member survey response received':`${v.type==='rishta'?'Rishta registration':v.type==='membership'?'Membership':v.type==='donation'?'Donation':'Event '+(v.type==='event'?'booking':'registration')} ${v.stage==='confirmed'?'confirmed':'received'}`;
   const details=Object.entries(v.details).filter(([,value])=>value!==null&&value!=='').map(([key,value])=>`${key}: ${value}`);
-  const paragraphs=['Hello ICSH team,',heading,`Form / event: ${v.title}`,`Status: ${v.status}`,
+  const paragraphs=survey?[
+    'Hello ICSH team,',
+    'A new response has been submitted to the ICSH Member Survey 2027.',
+    `Reference: ${v.reference}`,
+    'View responses in Events Hub under Unpublished Events → ICSH Member Survey 2027 → Form Entries.',
+    'https://icsh.org.uk/admin/events',
+    'ICSH',
+  ]:['Hello ICSH team,',heading,`Form / event: ${v.title}`,`Status: ${v.status}`,
     ...(v.stage==='submitted'?['This is a form submission notification. It does not confirm payment or membership activation.']:[]),...details,
     ...(v.tickets.length?[`Total tickets: ${v.tickets.reduce((n,l)=>n+l.quantity,0)}`,...v.tickets.map(l=>`${l.category}: ${l.quantity} × ${gbp(l.unitAmount)} = ${gbp(l.quantity*l.unitAmount)}`)]:[]),
     ...(v.donation?[`Additional donation: ${gbp(v.donation)}`]:[]),...(v.discount?[`Discount: -${gbp(v.discount)}`]:[]),

@@ -46,4 +46,4 @@ async function handle(req:Request,{params}:{params:Promise<{slug:string}>}){try{
  if(r.error)return json({error:r.error.code==='P2801'?capacityMessage:r.error.code==='22023'?'Please complete all required answers.':'The form changed or is closed. Reload before submitting.'},409);return json({reference:r.data.reference},201);
 }catch(e){if(e instanceof z.ZodError||e instanceof SyntaxError)return json({error:'Please check your answers.'},400);return json({error:e instanceof Error&&e.message.startsWith('Too many')?'Too many attempts. Please wait ten minutes.':'Event forms are temporarily unavailable. Please retry.'},503);}}
 export const GET=handle;
-export async function POST(req:Request,ctx:Parameters<typeof handle>[1]){const result=await handle(req,ctx);return (await ctx.params).slug===surveySlug?result:scheduleFormEmails(req,result);}
+export async function POST(req:Request,ctx:Parameters<typeof handle>[1]){return scheduleFormEmails(req,await handle(req,ctx));}

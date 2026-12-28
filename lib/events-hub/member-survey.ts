@@ -100,6 +100,12 @@ export const surveyQuestions: SurveyQuestion[] = [
 
 export type SurveyAnswers = Record<string, string | string[]>;
 
+export function isYouthSurveyAge(value: unknown): boolean {
+  if (typeof value !== 'string' || !/^\d+$/.test(value.trim())) return false;
+  const age = Number(value);
+  return age >= 15 && age <= 29;
+}
+
 export function validateSurveyAnswers(input: SurveyAnswers): {answers: Record<string, string>} | {error: string; field?: string} {
   if (Object.keys(input).some(id => !surveyQuestions.some(question => question.id === id))) {
     return {error: 'The survey changed. Reload this page and try again.'};
@@ -109,6 +115,7 @@ export function validateSurveyAnswers(input: SurveyAnswers): {answers: Record<st
   for (const question of surveyQuestions) {
     const {id, label, options, max, exclusive, optional, type} = question;
     if (id === 'volunteer_areas' && input.volunteering !== 'Yes') continue;
+    if (id.startsWith('youth_') && !isYouthSurveyAge(input.age)) continue;
     if (type === 'multiple') {
       const values = input[id] ?? [];
       if (!Array.isArray(values) || values.some(value => !options?.includes(value)) ||

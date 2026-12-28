@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {
-  surveyQuestions, surveySlug, validateSurveyAnswers,
+  isYouthSurveyAge, surveyQuestions, surveySlug, validateSurveyAnswers,
   type SurveyAnswers, type SurveyQuestion,
 } from '@/lib/events-hub/member-survey';
 import styles from './survey.module.css';
@@ -131,7 +131,14 @@ export default function SurveyForm() {
         </fieldset>
       );
     }
-    const onChange = (text: string) => setAnswers(previous => ({...previous, [id]: text}));
+    const onChange = (text: string) => setAnswers(previous => {
+      const next = {...previous, [id]: text};
+      if (id === 'age' && !isYouthSurveyAge(text)) {
+        delete next.youth_activities;
+        delete next.youth_planning;
+      }
+      return next;
+    });
     return (
       <label key={id}>
         {label}{optional ? ' (optional)' : ''}
@@ -164,11 +171,11 @@ export default function SurveyForm() {
     <form className={'panel hub-fields ' + styles.form} onSubmit={submit}>
       <div className={styles.names}>{surveyQuestions.slice(0, 3).map(renderQuestion)}</div>
       {surveyQuestions.slice(3, 11).map(renderQuestion)}
-      <section className={styles.section} aria-labelledby="survey-youth">
+      {isYouthSurveyAge(answers.age) && <section className={styles.section} aria-labelledby="survey-youth">
         <h2 id="survey-youth">Youth activities</h2>
         <p>If you’re a young ICSH member, we’d love to hear from you. You can skip these two questions if they don’t apply to you.</p>
         {surveyQuestions.slice(11, 13).map(renderQuestion)}
-      </section>
+      </section>}
       <section className={styles.section} aria-labelledby="survey-volunteering">
         <h2 id="survey-volunteering">Volunteering and feedback</h2>
         {surveyQuestions.slice(13).filter(question => question.id !== 'volunteer_areas' || answers.volunteering === 'Yes').map(renderQuestion)}
