@@ -173,7 +173,6 @@ export default function SurveyForm() {
       {surveyQuestions.slice(3, 11).map(renderQuestion)}
       {isYouthSurveyAge(answers.age) && <section className={styles.section} aria-labelledby="survey-youth">
         <h2 id="survey-youth">Youth activities</h2>
-        <p>If you’re a young ICSH member, we’d love to hear from you. You can skip these two questions if they don’t apply to you.</p>
         {surveyQuestions.slice(11, 13).map(renderQuestion)}
       </section>}
       <section className={styles.section} aria-labelledby="survey-volunteering">
