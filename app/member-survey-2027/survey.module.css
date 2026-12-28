@@ -1,0 +1,62 @@
+.form {
+  padding: clamp(16px, 4vw, 32px);
+  gap: 24px;
+}
+
+.names {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.section {
+  display: grid;
+  gap: 16px;
+}
+
+.section h2,
+.section p {
+  margin: 0;
+}
+
+.question {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 12px;
+}
+
+.question legend {
+  line-height: 1.4;
+}
+
+.hint {
+  margin: 0 0 6px;
+}
+
+.choices {
+  display: grid;
+}
+
+.form .choice {
+  padding: 8px;
+  margin: 0;
+  min-height: 44px;
+  align-items: center;
+}
+
+.form .choice input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--green);
+}
+
+.choice:has(input:disabled) {
+  opacity: 0.7;
+}
+
+@media (max-width: 540px) {
+  .names {
+    grid-template-columns: 1fr;
+  }
+}
