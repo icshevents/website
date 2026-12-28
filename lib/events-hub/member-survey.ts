@@ -11,7 +11,7 @@ const activities = [
   'Walks and day trips', 'Quizzes and games', 'Arts, crafts and cultural events',
   'Skills and careers workshops', 'Health and wellbeing sessions',
   'Charity and volunteering projects', 'Islamic talks and faith-based activities',
-  'Interfaith and community events', 'None of these',
+  'Holidays abroad / cruises', 'None of these',
 ];
 const yesNo = ['Yes', 'No'];
 const yesNoUnsure = [...yesNo, 'Not sure'];
@@ -47,15 +47,11 @@ export const surveyQuestions: SurveyQuestion[] = [
     type: 'radio', options: yesNoUnsure,
   },
   {
-    id: 'community_groups', label: 'If ICSH worked with other local groups, which activity would you be most likely to join?',
-    type: 'radio', options: [
-      'Shared meal or food festival', 'Family fun day', 'Sports or outdoor activity',
-      'Charity or community volunteering', 'Cultural celebration', 'Interfaith discussion',
-      'None of these', 'Not sure',
-    ],
+    id: 'community_groups', label: 'If ICSH worked with other local groups, would you take part in an activity?',
+    type: 'radio', options: yesNo,
   },
   {
-    id: 'attendance_times', label: 'When are you most likely to attend?',
+    id: 'attendance_times', label: 'When are you most likely to attend social events?',
     type: 'multiple', max: 2, exclusive: 'No preference', options: [
       'Weekday daytime', 'Weekday evening', 'Saturday daytime', 'Saturday evening',
       'Sunday daytime', 'Sunday evening', 'No preference',
