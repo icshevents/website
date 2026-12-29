@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+export const winterLunchEventId = '761420f7-3202-4b7b-b928-c8b6ccd1a380';
+export const winterLunchFeedbackPath = '/winter-lunch-feedback';
+
 export const ratingQuestions = [
   'How would you rate your overall experience?',
   'How would you rate the food and drinks?',

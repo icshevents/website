@@ -1,3 +1,4 @@
+import {winterLunchEventId} from '@/lib/events-hub/winter-lunch-feedback';
 import {surveyEventId,surveySlug} from '@/lib/events-hub/member-survey';
 import {surveyCsv} from '@/lib/events-hub/member-survey-export';
 import type {EntryState} from '@/lib/entry-management/model';
@@ -84,6 +85,16 @@ async function handle(req:Request,ctx:{params:Promise<{path?:string[]}>}){
    }
    const id=z.uuid().parse(url.searchParams.get('id'));
    if(path==='event'){const d=await hubRpc('icsh_hub_event',{p_id:id});return json({...d,capacityState:await hubRpc('icsh_hub_capacity',{p_event:id})});}
+   if(path==='winter-lunch-feedback'){
+    if(id!==winterLunchEventId)throw new HubError('Feedback form not found for this event.',404);
+    const page=z.coerce.number().int().min(0).max(10000).parse(url.searchParams.get('page')??'0');
+    const start=page*50;
+    const result=await createEventService().from('icsh_winter_lunch_feedback')
+     .select('id,ratings,comments,submitted_at',{count:'exact'})
+     .order('submitted_at',{ascending:false}).order('id').range(start,start+49);
+    if(result.error)throw new HubError('Winter Lunch feedback is temporarily unavailable.',503);
+    return json({responses:result.data,total:result.count??0});
+   }
    if(path==='overview')return json(await hubRpc('icsh_hub_booking_overview',{p_event:id}));
    const form=z.uuid().nullable().parse(url.searchParams.get('form'));
    if(path==='entry-list'){const entries=await allEntries(id,form);return json({entries,total:entries.length});}
