@@ -1,11 +1,11 @@
 'use client';
 
 import {useEffect, useState} from 'react';
-import {winterLunchEventId} from '@/lib/events-hub/winter-lunch-feedback';
+import {ratingQuestions, winterLunchEventId} from '@/lib/events-hub/winter-lunch-feedback';
 
 type Response = {
   id: string;
-  ratings: [number, number, number, number];
+  ratings: number[];
   comments: string | null;
   submitted_at: string;
 };
@@ -48,12 +48,12 @@ export default function WinterLunchFeedbackEntries({api}: {api: (path: string) =
             <thead><tr>
               <th scope="col">Submitted (UK time)</th><th scope="col">Overall experience</th>
               <th scope="col">Food and drinks</th><th scope="col">Venue and comfort</th>
-              <th scope="col">Ease of booking</th><th scope="col">Comments</th>
+              <th scope="col">Ease of booking</th><th scope="col">Value for money</th><th scope="col">Comments</th>
             </tr></thead>
             <tbody>{result.responses.map(response => (
               <tr key={response.id}>
                 <td>{submittedAt.format(new Date(response.submitted_at))}</td>
-                {response.ratings.map((rating, index) => <td key={index}>{rating}</td>)}
+                {ratingQuestions.map((question, index) => <td key={question}>{response.ratings[index] ?? '—'}</td>)}
                 <td style={{whiteSpace: 'pre-wrap', overflowWrap: 'anywhere'}}>{response.comments || '—'}</td>
               </tr>
             ))}</tbody>

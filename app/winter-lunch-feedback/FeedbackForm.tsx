@@ -67,7 +67,7 @@ export default function FeedbackForm() {
         </fieldset>
       ))}
       <label className={styles.comments}>
-        5. Any other comments or feedback? (Optional)
+        {ratingQuestions.length + 1}. Any other comments or feedback? (Optional)
         <textarea name="comments" maxLength={2000} rows={4} />
       </label>
       {error && <p role="alert">{error}</p>}
