@@ -47,6 +47,12 @@ export const cruiseResponse = z.object({
   if(v.dietary.includes('None')&&v.dietary.length>1)ctx.addIssue({code:'custom',path:['dietary'],message:'Please choose either no requirements or your requirements.'});
   for(const key of ['mobility','dietary','factors'] as const)if(new Set(v[key]).size!==v[key].length)ctx.addIssue({code:'custom',path:[key],message:'Please choose each option once.'});
 });
+// Shared parser for the enhanced form and native, script-free POST fallback.
+export function formPayload(form:FormData|URLSearchParams){
+ const value=(key:string)=>String(form.get(key)??'');
+ const optional=(key:string)=>value(key)||undefined;
+ return {id:value('id'),name:value('name'),email:value('email'),mobile:value('mobile'),membership:optional('membership'),previousICSH:value('previousICSH'),previousCruise:value('previousCruise'),interest:value('interest'),party:Number(value('party')),passport:value('passport'),airport:value('airport'),mobility:form.getAll('mobility'),dietary:form.getAll('dietary'),sensitiveConsent:value('sensitiveConsent')==='on',dates:optional('dates'),budget:optional('budget'),cabin:optional('cabin'),occupancy:optional('occupancy'),excursions:optional('excursions'),factors:form.getAll('factors'),comments:value('comments'),updates:value('updates')==='Yes',acknowledged:value('acknowledged')==='on',website:value('website')};
+}
 export type CruiseResponse=z.infer<typeof cruiseResponse>;
 export type CruiseAnswers=Omit<CruiseResponse,'id'|'website'>;
 export type CruiseRow={id:string;submitted_at:string;notice_version:string;answers:CruiseAnswers};

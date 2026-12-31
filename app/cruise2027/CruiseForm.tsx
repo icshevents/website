@@ -11,18 +11,13 @@ function Checks({name,label,options,exclusive}:{name:string;label:string;options
  const [values,setValues]=useState<string[]>([]);
  return <fieldset className={styles.checks}><legend>{label}</legend><p className={styles.hint}>Optional · select all that apply</p><div className={styles.checkGrid}>{options.map(option=><label key={option} className={styles.choice}><input name={name} type="checkbox" value={option} checked={values.includes(option)} onChange={e=>setValues(old=>e.target.checked?(option===exclusive?[option]:[...old.filter(x=>x!==exclusive),option]):old.filter(x=>x!==option))}/>{option}</label>)}</div></fieldset>;
 }
-export default function CruiseForm(){
- const id=useRef<string|null>(null);
+export default function CruiseForm({submissionId}:{submissionId:string}){
  const busyRef=useRef(false);
- const [busy,setBusy]=useState(false),[sent,setSent]=useState(false),[error,setError]=useState(''),[sensitive,setSensitive]=useState(false);
+ const [busy,setBusy]=useState(false),[sent,setSent]=useState(false),[error,setError]=useState('');
  const statusRef=useRef<HTMLParagraphElement>(null);
  async function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();if(busyRef.current)return;
-  const f=new FormData(event.currentTarget);
-  const value=(k:string)=>String(f.get(k)??'');
-  const optional=(k:string)=>value(k)||undefined;
-  id.current??=crypto.randomUUID();
-  const data={id:id.current,name:value('name'),email:value('email'),mobile:value('mobile'),membership:optional('membership'),previousICSH:value('previousICSH'),previousCruise:value('previousCruise'),interest:value('interest'),party:Number(value('party')),passport:value('passport'),airport:value('airport'),mobility:sensitive?f.getAll('mobility'):[],dietary:sensitive?f.getAll('dietary'):[],sensitiveConsent:sensitive,dates:optional('dates'),budget:optional('budget'),cabin:optional('cabin'),occupancy:optional('occupancy'),excursions:optional('excursions'),factors:f.getAll('factors'),comments:value('comments'),updates:value('updates')==='Yes',acknowledged:f.get('acknowledged')==='on',website:value('website')};
+  const data=q.formPayload(new FormData(event.currentTarget));
   const validation=q.cruiseResponse.safeParse(data);
   if(!validation.success){setError(validation.error.issues[0]?.message||'Please check your answers.');statusRef.current?.focus();return;}
   busyRef.current=true;setBusy(true);setError('');
@@ -35,7 +30,8 @@ export default function CruiseForm(){
   finally{busyRef.current=false;setBusy(false);}
  }
  if(sent)return <div className={'panel '+styles.confirmation} role="status"><h2>Thank you for registering your interest.</h2><p>Your feedback will help us plan the proposed trip with our tour operator. There is no obligation to book. If you requested cruise updates, ICSH can keep you informed as arrangements develop.</p><Link className="button" href="/events">Explore ICSH events</Link></div>;
- return <form className={styles.form} onSubmit={submit}>
+ return <form className={styles.form} onSubmit={submit} action="/api/cruise2027" method="post">
+  <input type="hidden" name="id" value={submissionId}/>
   <section className={styles.card}><h2>1. Your contact details</h2><p>One response per travelling party, please. An adult should complete the form.</p>
    <label className={styles.field}>Full name<input name="name" autoComplete="name" required minLength={2} maxLength={120}/></label>
    <label className={styles.field}>Email address<input name="email" type="email" autoComplete="email" required maxLength={254}/></label>
@@ -52,9 +48,9 @@ export default function CruiseForm(){
    <Select name="passport" label="Do you hold a UK passport valid for the next 12 months?" options={q.passport} required/>
    <p className={styles.hint}>This is for planning only; please do not provide your passport number. Travel eligibility will be checked once arrangements are confirmed.</p>
    <Select name="airport" label="Would you be able to make your own way to London Heathrow Airport to meet the group for our flights?" options={q.airport} required/>
-   <label className={styles.choice}><input type="checkbox" checked={sensitive} onChange={e=>setSensitive(e.target.checked)}/>I explicitly consent to ICSH using the optional accessibility and dietary preferences I choose to provide for cruise planning.</label>
-   <p className={styles.hint}>You may skip these questions or discuss your requirements privately with us instead. Do not include medical details or another person’s sensitive information.</p>
-   {sensitive&&<><Checks name="mobility" label="Do you have any mobility or accessibility requirements?" options={q.mobility} exclusive="No assistance needed"/><Checks name="dietary" label="Do you have any specific dietary requirements?" options={q.dietary} exclusive="None"/></>}
+   <label className={styles.choice}><input type="checkbox" name="sensitiveConsent"/>I explicitly consent to ICSH using the optional accessibility and dietary preferences I choose to provide for cruise planning.</label>
+   <p className={styles.hint}>Please tick the consent box above if you choose to answer either optional question below. You may skip them or discuss your requirements privately with us instead. Do not include medical details or another person’s sensitive information.</p>
+   <><Checks name="mobility" label="Do you have any mobility or accessibility requirements?" options={q.mobility} exclusive="No assistance needed"/><Checks name="dietary" label="Do you have any specific dietary requirements?" options={q.dietary} exclusive="None"/></>
   </section>
   <section className={styles.card}><h2>4. Travel preferences</h2><p>Help us understand what would work best for you. These preferences are not confirmed options or quotes.</p>
    <Select name="dates" label="When would you prefer to travel in 2027?" options={q.dates}/>
