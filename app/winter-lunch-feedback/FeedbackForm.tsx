@@ -4,6 +4,14 @@ import { useRef, useState, type FormEvent } from 'react';
 import { ratingQuestions } from '@/lib/events-hub/winter-lunch-feedback';
 import styles from './feedback.module.css';
 
+const ratingFaces = [
+  { value: 1, face: '😞', label: 'Very unhappy' },
+  { value: 2, face: '🙁', label: 'Unhappy' },
+  { value: 3, face: '😐', label: 'Neutral' },
+  { value: 4, face: '🙂', label: 'Happy' },
+  { value: 5, face: '😄', label: 'Very happy' },
+];
+
 export default function FeedbackForm() {
   const submissionId = useRef<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,16 +51,16 @@ export default function FeedbackForm() {
 
   return (
     <form onSubmit={submit} className={styles.form}>
-      <p>Rate each question from 1 star (poor) to 5 stars (excellent).</p>
+      <p>Choose one face for each question, from very unhappy to very happy.</p>
       {ratingQuestions.map((question, index) => (
         <fieldset key={question}>
           <legend>{index + 1}. {question}</legend>
-          <div className={styles.stars}>
-            {[1, 2, 3, 4, 5].map(value => (
-              <label key={value} className={styles.star}>
+          <div className={styles.faces}>
+            {ratingFaces.map(({ value, face, label }) => (
+              <label key={value} className={styles.face}>
                 <input type="radio" required name={'rating-' + index} value={value}
-                  aria-label={value === 1 ? '1 star' : value + ' stars'} />
-                <span aria-hidden="true">★</span>
+                  aria-label={value + ' out of 5: ' + label} />
+                <span aria-hidden="true">{face}</span>
               </label>
             ))}
           </div>

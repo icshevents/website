@@ -17,22 +17,25 @@
 .form legend, .comments {
   font-weight: 600;
 }
-.stars {
+.faces {
   display: flex;
-  width: max-content;
-  max-width: 100%;
+  flex-wrap: wrap;
+  gap: .25rem;
 }
-.star {
+.face {
   position: relative;
   display: grid;
+  box-sizing: border-box;
   width: 2.75rem;
   height: 2.75rem;
   place-items: center;
-  color: #8a877e;
-  font-size: 2rem;
+  border: 2px solid transparent;
+  border-radius: .375rem;
+  font-size: 1.625rem;
+  line-height: 1;
   cursor: pointer;
 }
-.star input {
+.face input {
   position: absolute;
   inset: 0;
   margin: 0;
@@ -41,18 +44,16 @@
   opacity: 0;
   cursor: pointer;
 }
-.star:has(input:checked), .star:has(~ .star input:checked) {
-  color: #936500;
+.face:has(input:checked) {
+  border-color: #4c6259;
+  background: #e5eee9;
 }
-.star:has(input:focus-visible) {
+.face:has(input:focus-visible) {
   outline: 2px solid #4c6259;
-  outline-offset: -2px;
-  border-radius: .25rem;
+  outline-offset: 2px;
 }
 @media (hover: hover) {
-  .stars:has(.star:hover) .star { color: #8a877e; }
-  .stars:has(.star:hover) .star:hover,
-  .stars:has(.star:hover) .star:has(~ .star:hover) { color: #936500; }
+  .face:hover { background: #e5eee9; }
 }
 .comments {
   display: grid;
