@@ -49,6 +49,7 @@ export type Attendee = z.infer<typeof attendeeSchema>;
 export const bookingInputSchema = quoteInputSchema.extend({
   id: z.uuid(), capability: z.string().regex(/^[a-f0-9]{64}$/),
   firstName: name, lastName: name, email,
+  emailOptIn: z.literal(true).optional(),
   attendees:z.array(attendeeSchema).min(1).max(50),
   notes: z.string().trim().max(2000).default(''),
   mobile: z.string().trim().max(25).refine(v => /^\+447\d{9}$/.test(membershipMobileKey(v) || ''), 'Enter a UK mobile number.'),

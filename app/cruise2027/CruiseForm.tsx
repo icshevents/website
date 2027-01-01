@@ -1,4 +1,5 @@
 'use client';
+import EventEmailOptIn from '@/components/EventEmailOptIn';
 import {useRef,useState,type FormEvent} from 'react';
 import Link from 'next/link';
 import * as q from '@/lib/cruise2027/form';
@@ -63,6 +64,7 @@ export default function CruiseForm({submissionId}:{submissionId:string}){
    <Checks name="factors" label="What factors would influence your decision to join the cruise?" options={q.factors}/>
    <label className={styles.field}>Do you have any concerns, suggestions or questions for ICSH?<small>Optional · please avoid sensitive personal details</small><textarea name="comments" rows={5} maxLength={2000}/></label>
    <Select name="updates" label="Would you like ICSH to keep you informed about this cruise as arrangements develop?" options={['Yes','No']} required/>
+   <EventEmailOptIn/>
    <label className={styles.choice}><input type="checkbox" name="acknowledged" required/><span>I understand that this is an expression of interest only, not a booking or payment commitment, and have read the <Link href="/privacy#cruise2027" target="_blank" rel="noopener">privacy information</Link>.</span></label>
    <div className={styles.trap} aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off"/></label></div>
    <p ref={statusRef} tabIndex={-1} role="alert" className={styles.error}>{error}</p>

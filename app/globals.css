@@ -187,3 +187,17 @@ main :is(p, ul, ol, dl, h2, h3):has(+ :is(.button, .actions):not([hidden])):wher
     display: none;
   }
 }
+
+label.event-email-opt-in {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-block: 12px;
+  font-size: .875rem;
+  line-height: 1.5;
+}
+label.event-email-opt-in input[type="checkbox"] {
+  flex: none;
+  width: auto;
+  margin: .2em 0 0;
+}

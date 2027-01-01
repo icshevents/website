@@ -41,6 +41,13 @@ export function bookingState(c:EventContent,occupied=0,now=Date.now()){
  return 'Open';
 }
 export function csvCell(value:unknown){const s=typeof value==='object'?JSON.stringify(value):String(value??'');return '"'+(/^[\s]*[=+@-]/.test(s)?"'"+s:s).replaceAll('"','""')+'"';}
+function entryEmailConsent(entry:Entry){
+ const info=entry.details;
+ const contact=(info.contact??info.personal) as {email?:string;emailOptIn?:{wording?:string;withdrawnAt?:string}}|undefined;
+ const consent=contact?.emailOptIn;
+ const optedIn=Boolean(contact?.email && consent?.wording && !consent.withdrawnAt);
+ return optedIn?[contact?.email,'Yes',consent?.wording]:['','',''];
+}
 export function entriesCsv(entries:Entry[]){
  const values=(e:Entry)=>{
   const info=e.details as Record<string,unknown>;
@@ -55,9 +62,10 @@ export function entriesCsv(entries:Entry[]){
  };
  return '\uFEFF'+[
   ['Reference','Form','Submitted (UK)','Booking status','Review status','Details','Internal notes','Entry status',
+   'Opt-in email address','Email surveys and marketing opt-in','Email opt-in wording',
    'Original ticket total (GBP)','Discount code','Discount given (GBP)','Final booking total (GBP)'],
   ...entries.filter(e=>!e.deletedAt).map(e=>[
-   e.reference,e.formTitle,formatUKDateTime(e.submittedAt),e.status,e.reviewStatus,eventEntryAmounts(e.details),e.notes,e.entryStatus||'Original',...values(e)
+   e.reference,e.formTitle,formatUKDateTime(e.submittedAt),e.status,e.reviewStatus,eventEntryAmounts(e.details),e.notes,e.entryStatus||'Original',...entryEmailConsent(e),...values(e)
   ])
  ].map(row=>row.map(csvCell).join(',')).join('\r\n');
 }

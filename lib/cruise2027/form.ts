@@ -1,3 +1,4 @@
+import {emailOptInSubmission} from '../../public/event-forms-assets/email-opt-in.js';
 import {z} from 'zod';
 
 export const previousICSH = ['Yes', 'No'] as const;
@@ -38,6 +39,7 @@ export const cruiseResponse = z.object({
   factors:z.array(z.enum(factors)).max(factors.length),
   comments:z.string().trim().max(2000),
   updates:z.boolean(),
+  emailOptIn:z.literal(true).optional(),
   acknowledged:z.literal(true),
   website:z.literal(''),
 }).strict().superRefine((v,ctx)=>{
@@ -51,10 +53,10 @@ export const cruiseResponse = z.object({
 export function formPayload(form:FormData|URLSearchParams){
  const value=(key:string)=>String(form.get(key)??'');
  const optional=(key:string)=>value(key)||undefined;
- return {id:value('id'),name:value('name'),email:value('email'),mobile:value('mobile'),membership:optional('membership'),previousICSH:value('previousICSH'),previousCruise:value('previousCruise'),interest:value('interest'),party:Number(value('party')),passport:value('passport'),airport:value('airport'),mobility:form.getAll('mobility'),dietary:form.getAll('dietary'),sensitiveConsent:value('sensitiveConsent')==='on',dates:optional('dates'),budget:optional('budget'),cabin:optional('cabin'),occupancy:optional('occupancy'),excursions:optional('excursions'),factors:form.getAll('factors'),comments:value('comments'),updates:value('updates')==='Yes',acknowledged:value('acknowledged')==='on',website:value('website')};
+ return {id:value('id'),name:value('name'),email:value('email'),mobile:value('mobile'),membership:optional('membership'),previousICSH:value('previousICSH'),previousCruise:value('previousCruise'),interest:value('interest'),party:Number(value('party')),passport:value('passport'),airport:value('airport'),mobility:form.getAll('mobility'),dietary:form.getAll('dietary'),sensitiveConsent:value('sensitiveConsent')==='on',dates:optional('dates'),budget:optional('budget'),cabin:optional('cabin'),occupancy:optional('occupancy'),excursions:optional('excursions'),factors:form.getAll('factors'),comments:value('comments'),updates:value('updates')==='Yes',acknowledged:value('acknowledged')==='on',website:value('website'),...emailOptInSubmission(form)};
 }
 export type CruiseResponse=z.infer<typeof cruiseResponse>;
-export type CruiseAnswers=Omit<CruiseResponse,'id'|'website'>;
+export type CruiseAnswers=Omit<CruiseResponse,'id'|'website'|'emailOptIn'> & {emailOptIn?:{wording:string}};
 export type CruiseRow={id:string;submitted_at:string;notice_version:string;answers:CruiseAnswers};
 export const columns: {key:keyof CruiseAnswers;label:string}[]=[
   {key:'name',label:'Full name'},{key:'email',label:'Email address'},{key:'mobile',label:'Mobile number'},{key:'membership',label:'ICSH membership (self-reported)'},
@@ -70,7 +72,7 @@ export function answerText(v:unknown):string {
 export function cruiseCsv(rows:CruiseRow[]){
   function cell(v:unknown){const s=answerText(v);return '"'+(/^[\s]*[=+@-]/.test(s)?"'"+s:s).replaceAll('"','""')+'"';}
   return '\uFEFF'+[
-    ['Reference','Submitted (UTC)','Privacy notice version',...columns.map(c=>c.label)],
-    ...rows.map(r=>[r.id,r.submitted_at,r.notice_version,...columns.map(c=>r.answers[c.key])])
+    ['Reference','Submitted (UTC)','Privacy notice version','Email surveys and marketing opt-in',...columns.map(c=>c.label)],
+    ...rows.map(r=>[r.id,r.submitted_at,r.notice_version,r.answers.emailOptIn?'Yes':'',...columns.map(c=>r.answers[c.key])])
   ].map(row=>row.map(cell).join(',')).join('\r\n');
 }

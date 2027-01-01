@@ -1,4 +1,5 @@
 'use client';
+import {emailOptInWording} from '@/public/event-forms-assets/email-opt-in.js';
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -130,6 +131,7 @@ export default function BookingForm({menu}:{menu?:IftariMenu}) {
     if (!Number.isSafeInteger(value) || value < 0 || value > (settings?.maxGuests || 12)) return;
     setQuote(null); setQuotePending(true); setQuantities(v => ({ ...v, [key]: value }));
   }
+  const [emailOptIn, setEmailOptIn] = useState(false);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!settings || !quote || quotePending) return;
     setBusy(true); setError('');
@@ -138,7 +140,7 @@ export default function BookingForm({menu}:{menu?:IftariMenu}) {
       // Retain the same booking after a lost response. A retry never creates a second charge.
       sessionStorage.setItem('icsh-iftari-' + identity.id, identity.capability);
       setSaved(identity);
-      const response = await fetch('/api/iftari/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf }, body: JSON.stringify({ ...identity, firstName, lastName, email, mobile, quantities, attendees, donation, notes, expectedVersion: quote.version, expectedTotal: quote.total,...(quote.promotion?{discountCode:quote.promotion.code}:{}), website }) });
+      const response = await fetch('/api/iftari/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf }, body: JSON.stringify({ ...identity, firstName, lastName, email, mobile, quantities, attendees, donation, notes, ...(emailOptIn?{emailOptIn:true}:{}), expectedVersion: quote.version, expectedTotal: quote.total,...(quote.promotion?{discountCode:quote.promotion.code}:{}), website }) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error);
       window.location.assign(data.url || data.returnUrl);
     } catch (e) {
@@ -171,7 +173,7 @@ export default function BookingForm({menu}:{menu?:IftariMenu}) {
             <label className={styles.field}>Last name<input required autoComplete="family-name" maxLength={80} value={lastName} onChange={e => setLastName(e.target.value)} /></label>
             <MembershipEmail label="Email address" value={email} onChange={value => { if (appliedCode || quantities.member) setQuote(null); setEmail(value); }} csrf={csrf} />
             <label className={styles.field}>UK mobile number<input type="tel" required autoComplete="tel" maxLength={25} placeholder="07… or +447…" value={mobile} onChange={e => setMobile(e.target.value)} /></label>
-          </div></fieldset>
+          </div><label className="event-email-opt-in"><input type="checkbox" checked={emailOptIn} onChange={event=>setEmailOptIn(event.target.checked)}/><span>{emailOptInWording}</span></label></fieldset>
           <fieldset disabled={busy || Boolean(saved)}><legend><span>02</span> Book Tickets</legend><p>Anyone aged 12 or above needs an adult ticket. Children aged 5–11 pay the same price whether members or non-members. Member-priced tickets require an active membership for the lead booker.</p>
             {ticketKeys.map(key => <div className={styles.ticket} key={key}><label htmlFor={'quantity-' + key}><strong>{ticketLabels[key]}</strong><small>{settings.prices[key] === 0 ? key === 'under5' ? 'Free · Please enter number of children under 5' : 'Free' : settings.prices[key] === null ? 'Price to be confirmed' : `${gbp(settings.prices[key]!)} each`}</small></label><input id={'quantity-' + key} aria-label={`${ticketLabels[key]} quantity`} type="number" min={0} max={settings.maxGuests} step={1} value={quantities[key] || ''} disabled={settings.prices[key] === null} onChange={e => quantityChange(key, Number(e.target.value))} /></div>)}
           </fieldset>

@@ -1,3 +1,4 @@
+import {emailOptInRecord} from '@/public/event-forms-assets/email-opt-in.js';
 import { createEventService } from '@/lib/event-forms/service.js';
 import { limitPortal } from '@/lib/events-hub/session';
 import { boundedBody } from '@/lib/payments/server';
@@ -20,7 +21,8 @@ export async function POST(request:Request){
   if(!parsed.success)return reply(400,'Please check all required fields, choices and consent for any optional accessibility or dietary details.');
   try{
     await limitPortal(request.headers,'cruise-2027-interest',20);
-    const {id,website:_,...answers}=parsed.data;
+    const {id,website:_,emailOptIn,...response}=parsed.data;
+    const answers={...response,...emailOptInRecord(emailOptIn)};
     const db=createEventService();
     const saved=await db.from('icsh_cruise_2027_interest')
       .upsert({id,answers,notice_version:noticeVersion},{onConflict:'id',ignoreDuplicates:true});

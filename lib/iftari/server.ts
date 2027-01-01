@@ -1,3 +1,4 @@
+import {emailOptInRecord} from '@/public/event-forms-assets/email-opt-in.js';
 import {gateCode} from '../events-hub/pass.js';
 import {capacityMessage} from '../events-hub/capacity';
 import {bookingAccess} from '../events-hub/booking-access';
@@ -202,7 +203,7 @@ export async function handleIftari(request: Request, path: string) {
       await verifyMemberTickets(input, lookup);
       const saved = await createEventService().rpc(promotion?'icsh_iftari_reserve_discount':'icsh_iftari_reserve', {
         p_id: input.id, p_request_hash: requestHash, p_capability_hash: digest(input.capability),
-        p_contact: { firstName: input.firstName, lastName: input.lastName, email: input.email, mobile: membershipMobileKey(input.mobile), notes: input.notes, attendees:input.attendees },
+        p_contact: { firstName: input.firstName, lastName: input.lastName, email: input.email, mobile: membershipMobileKey(input.mobile), notes: input.notes, attendees:input.attendees, ...emailOptInRecord(input.emailOptIn) },
         p_quantities: input.quantities, p_member_emails: input.quantities.member ? [input.email] : [], p_donation: quote.donation,
         p_expected_version: input.expectedVersion,
         ...(promotion?{
